@@ -108,9 +108,11 @@ fast_record_scene(Hello)              # -> ~/Downloads/output.mp4
 - **LaTeX के बिना गणित** — `MathTex` इन-प्रोसेस **Typst** बैकएंड पर जाता है
   (`RTM_TYPST=0` से बंद)।
 
-**2.0.13 में नया:** दस्तावेज़ अपडेट — नया पैकेज पेज, चीनी README, और `PR_HISTORY.md` में बहाल
-PR इतिहास। इंजन में कोई बदलाव नहीं: `native/` 2.0.12 जैसा है, और `real_time_manim/` में सिर्फ़
-version fallback बदला है।
+**2.0.14 में नया:** Linux सपोर्ट — नेटिव X11/XCB बैकएंड, `native/build_linux.sh`,
+`vulkan_core.so` के लिए लोडर, और डिस्प्ले न होने पर साफ़ `RuntimeError`। Windows और macOS का व्यवहार
+वही है (macOS बाइट-दर-बाइट समान, Windows पर फ़्रेम समान)। `FramePreview` अब खींचने योग्य बार के साथ
+खुलता है। PyPI पर Linux के लिए wheel अभी नहीं है: एक बार `bash native/build_linux.sh --install`
+से बनाएँ।
 
 ---
 

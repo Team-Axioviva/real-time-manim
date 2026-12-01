@@ -116,9 +116,11 @@ the package ships no demo films inside `real_time_manim/`.
 - **Math without LaTeX** — `MathTex` routes to an in-process **Typst** backend (`RTM_TYPST=0` to
   disable).
 
-**New in 2.0.13:** documentation refresh — a redesigned package page, a Chinese README, and the
-recovered pull-request history in `PR_HISTORY.md`. No engine changes: `native/` is identical to
-2.0.12, and `real_time_manim/` differs only in the version fallback.
+**New in 2.0.14:** Linux support — a native X11/XCB backend, `native/build_linux.sh`, a loader
+for `vulkan_core.so`, and a clear `RuntimeError` where no display exists. Windows and macOS behave
+exactly as before (byte-identical dylib on macOS, identical frames on Windows). `FramePreview` now
+opens with the draggable bar. There is no Linux wheel on PyPI yet: build once with
+`bash native/build_linux.sh --install`.
 
 ---
 

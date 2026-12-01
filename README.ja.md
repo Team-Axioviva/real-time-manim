@@ -111,9 +111,11 @@ fast_record_scene(Hello)              # -> ~/Downloads/output.mp4
 - **LaTeX なしの数式** —— `MathTex` はプロセス内 **Typst** バックエンドにルーティングされます
   （`RTM_TYPST=0` で無効化）。
 
-**2.0.13 の新着：** ドキュメント更新——パッケージページの刷新、中国語版 README の追加、
-`PR_HISTORY.md` の PR 履歴復元。エンジンの変更はありません。`native/` は 2.0.12 と同一で、
-`real_time_manim/` はバージョンのフォールバック値のみ異なります。
+**2.0.14 の新着：** Linux 対応——ネイティブ X11/XCB バックエンド、`native/build_linux.sh`、
+`vulkan_core.so` のローダー、ディスプレイがない場合の明確な `RuntimeError`。Windows と macOS の挙動は
+不変（macOS はバイト単位で同一、Windows はフレームが同一）。`FramePreview` はドラッグ可能なバーで
+開くようになりました。Linux 用 wheel はまだ PyPI にないため、`bash native/build_linux.sh --install`
+で一度ビルドしてください。
 
 ---
 

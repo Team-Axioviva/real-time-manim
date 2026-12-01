@@ -101,8 +101,10 @@ fast_record_scene(Hello)              # -> ~/Downloads/output.mp4
 - **完整 ManimCE** —— 现有场景无需修改，包括仍写着 `from manim import ...` 的代码。
 - **无需 LaTeX 的数学** —— `MathTex` 会路由到进程内 **Typst** 后端（`RTM_TYPST=0` 可关闭）。
 
-**2.0.13 新增：** 文档更新 —— 重做包页面、新增中文 README、恢复 `PR_HISTORY.md` 的 PR
-历史。引擎没有改动：`native/` 与 2.0.12 完全一致，`real_time_manim/` 只改了版本号回退值。
+**2.0.14 新增：** Linux 支持 —— 原生 X11/XCB 后端、`native/build_linux.sh`、
+`vulkan_core.so` 的加载逻辑，以及没有显示器时明确的 `RuntimeError`。Windows 与 macOS 行为不变
+（macOS 逐字节一致，Windows 帧一致）。`FramePreview` 默认改为可拖拽进度条。PyPI 上还没有 Linux
+wheel：先 `bash native/build_linux.sh --install` 编译一次。
 
 ---
 

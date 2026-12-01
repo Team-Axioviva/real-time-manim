@@ -110,9 +110,11 @@ fast_record_scene(Hello)              # -> ~/Downloads/output.mp4
 - **LaTeX 없는 수식** — `MathTex`는 프로세스 내 **Typst** 백엔드로 라우팅됩니다
   (`RTM_TYPST=0`으로 비활성화).
 
-**2.0.13의 새로운 점:** 문서 업데이트 — 패키지 페이지 재설계, 중국어 README 추가,
-`PR_HISTORY.md`의 PR 기록 복원. 엔진 변경은 없습니다. `native/`는 2.0.12와 동일하고,
-`real_time_manim/`은 버전 폴백 값만 다릅니다.
+**2.0.14의 새로운 점:** Linux 지원 — 네이티브 X11/XCB 백엔드, `native/build_linux.sh`,
+`vulkan_core.so` 로더, 디스플레이가 없을 때 명확한 `RuntimeError`. Windows와 macOS 동작은 그대로입니다
+(macOS는 바이트 단위로 동일, Windows는 프레임 동일). `FramePreview`는 이제 드래그 가능한 바로
+열립니다. Linux용 wheel은 아직 PyPI에 없으므로 `bash native/build_linux.sh --install`로 한 번
+빌드하세요.
 
 ---
 

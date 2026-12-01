@@ -113,9 +113,11 @@ des Blocks.
 - **Mathe ohne LaTeX** — `MathTex` wird an ein prozessinternes **Typst**-Backend geleitet
   (`RTM_TYPST=0` deaktiviert es).
 
-**Neu in 2.0.13:** Dokumentations-Update — neu gestaltete Paketseite, chinesisches README und
-wiederhergestellte PR-Historie in `PR_HISTORY.md`. Keine Engine-Änderungen: `native/` ist
-identisch zu 2.0.12, `real_time_manim/` unterscheidet sich nur im Versions-Fallback.
+**Neu in 2.0.14:** Linux-Unterstützung — ein natives X11/XCB-Backend, `native/build_linux.sh`,
+ein Lader für `vulkan_core.so` und ein klarer `RuntimeError`, wenn kein Display vorhanden ist. Windows
+und macOS verhalten sich unverändert (macOS byte-identisch, Windows mit identischen Frames).
+`FramePreview` öffnet jetzt mit dem ziehbaren Balken. Ein Linux-Wheel gibt es noch nicht auf PyPI:
+einmal mit `bash native/build_linux.sh --install` bauen.
 
 ---
 
