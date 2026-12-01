@@ -3,12 +3,18 @@ name: build-macos-dylib
 on:
   workflow_dispatch:
   pull_request:
-    # A native change has to compile on all three backends before it merges.
-    # Without this, a Windows/Linux edit that touches a shared header only
-    # found out about macOS after landing on main.
+    # A change that can affect the macOS bundle -- native code, the Python
+    # loader, or packaging -- has to compile/package on macOS before it
+    # merges.  Without this, a Windows/Linux edit that touches a shared header
+    # only found out about macOS after landing on main, and a Python-only
+    # change never exercised the mac wheel at all.
     paths:
       - ".github/workflows/build-macos-dylib.yml"
       - "native/**"
+      - "real_time_manim/**"
+      - "setup.py"
+      - "pyproject.toml"
+      - "MANIFEST.in"
   push:
     # Tag pushes ignore ``paths`` filters, so a release tag would otherwise
     # queue a macOS build that can never be satisfied by a path change.
