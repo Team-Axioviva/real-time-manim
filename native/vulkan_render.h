@@ -12,13 +12,16 @@
 
 #ifdef _WIN32
 void Render_Init(HWND hwnd, int width, int height, HINSTANCE hinst);
-#else
+#elif defined(__APPLE__)
 void Render_Init(void *metal_layer, int width, int height);
 void Mac_GetDrawableSize(int *w, int *h);
 void Mac_CreateReadbackBuffer(uint32_t w, uint32_t h);
 // Called by Render_DrawFrame once a frame recorded a readback copy: publishes
 // the copy's ring slot and the fence that guards it (see platform_mac.m).
 void Mac_RecordReadbackFrame(uint32_t frame_idx);
+#else /* __linux__ */
+#include <xcb/xcb.h>
+void Render_Init(xcb_connection_t *conn, xcb_window_t win, int width, int height);
 #endif
 
 int Render_IsReady(void);

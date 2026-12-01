@@ -1,4 +1,5 @@
 #include "../draw_common.h"
+#include "../rtm_export.h"
 #include "../shared_types.h"
 #include <math.h>
 
@@ -62,7 +63,7 @@ static float g_fill_pts[MAX_BEZIER_SEGMENTS * BEZIER_SAMPLE_MAX + 1][2];
 
 #define BP_SEG(bp, i) (g_seg_pool[(bp)->seg_start + (i)])
 
-__declspec(dllexport) void AddBezierPath(
+RTM_EXPORT void AddBezierPath(
     const float *points, int num_points,
     int sr, int sg, int sb, float stroke_width,
     int fr, int fg, int fb, float fill_opacity,
@@ -644,7 +645,7 @@ void ResetBezierPaths(void) {
 
 /* Replays every path submitted since the last reset (fill then stroke).
    Exported so the headless probe below can drive it directly. */
-__declspec(dllexport) void BuildVerticesFromBezierPaths(void) {
+RTM_EXPORT void BuildVerticesFromBezierPaths(void) {
     for (int i = 0; i < bezier_path_count; i++) {
         BuildVerticesFromBezierPathAt(i);
     }
@@ -661,11 +662,11 @@ __declspec(dllexport) void BuildVerticesFromBezierPaths(void) {
    window and no image: it sets the surface size, resets the per-frame
    budget, runs the fill and reads the vertices back (NDC, as PushVertex
    stored them).  They do not touch the Vulkan renderer at all. */
-__declspec(dllexport) unsigned int RtmTest_VertexCount(void) {
+RTM_EXPORT unsigned int RtmTest_VertexCount(void) {
     return g_vertex_count;
 }
 
-__declspec(dllexport) int RtmTest_ReadVertex(int index, float *out6) {
+RTM_EXPORT int RtmTest_ReadVertex(int index, float *out6) {
     if (index < 0 || (uint32_t)index >= g_vertex_count || out6 == NULL) return 0;
     const float *v = &g_vertices[(uint32_t)index * 7];
     out6[0] = v[0];
@@ -677,12 +678,12 @@ __declspec(dllexport) int RtmTest_ReadVertex(int index, float *out6) {
     return 1;
 }
 
-__declspec(dllexport) void RtmTest_ResetFrame(void) {
+RTM_EXPORT void RtmTest_ResetFrame(void) {
     g_vertex_count = 0;
     ResetBezierPaths();
 }
 
-__declspec(dllexport) void RtmTest_SetSurfaceSize(unsigned int w, unsigned int h) {
+RTM_EXPORT void RtmTest_SetSurfaceSize(unsigned int w, unsigned int h) {
     g_swapchain_ext.width = w;
     g_swapchain_ext.height = h;
 }

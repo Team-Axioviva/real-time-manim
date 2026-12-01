@@ -58,7 +58,7 @@ extern VkImageView g_depth_view;
 #ifdef _WIN32
 extern HWND g_hwnd;
 extern HINSTANCE g_hinst;
-#else
+#elif defined(__APPLE__)
 extern void *g_metal_layer;
 extern int g_readback_requested;
 extern int g_readback_available;
@@ -70,6 +70,14 @@ extern void *g_readback_map;
 // one slot in the staging buffer (see platform_mac.m).
 extern int g_readback_slot;
 extern VkDeviceSize g_readback_slot_size;
+#else /* __linux__ */
+#include <xcb/xcb.h>
+extern xcb_connection_t *g_xcb_conn;
+extern xcb_window_t g_xcb_win;
+/* Client-area size last reported by the window manager; RecreateSwapchain()
+   reads it because X11 has no GetClientRect. */
+extern int g_xcb_w;
+extern int g_xcb_h;
 #endif
 extern bool g_is_ready;
 extern uint32_t g_current_frame;

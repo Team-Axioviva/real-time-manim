@@ -1,4 +1,5 @@
 #include "../draw_common.h"
+#include "../rtm_export.h"
 #include "../shared_types.h"
 
 void BuildVerticesFromLines(const LineObj *lines, int count) {
@@ -111,7 +112,7 @@ static void AddLineStripImpl(
     }
 }
 
-__declspec(dllexport) void AddLineStrip(
+RTM_EXPORT void AddLineStrip(
     const float *points, const float *alphas, int num_points,
     int width, int r, int g, int b, float alpha)
 {
@@ -122,7 +123,7 @@ __declspec(dllexport) void AddLineStrip(
                      r, g, b, alpha);
 }
 
-__declspec(dllexport) void AddLineStripF(
+RTM_EXPORT void AddLineStripF(
     const float *points, const float *alphas, int num_points,
     float width, int r, int g, int b, float alpha)
 {

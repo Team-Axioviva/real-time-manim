@@ -101,7 +101,7 @@ VkImageView g_depth_view = VK_NULL_HANDLE;
 HWND g_hwnd = NULL;
 
 HINSTANCE g_hinst = NULL;
-#else
+#elif defined(__APPLE__)
 void *g_metal_layer = NULL;
 
 uint32_t g_last_img_idx = 0;
@@ -112,6 +112,15 @@ uint32_t g_readback_fence_idx = 0;
 VkBuffer g_readback_buf = VK_NULL_HANDLE;
 VkDeviceMemory g_readback_mem = VK_NULL_HANDLE;
 void *g_readback_map = NULL;
+#else /* __linux__ */
+#include <xcb/xcb.h>
+// vulkan.h does not pull in the platform surface headers; VkXcbSurfaceCreateInfoKHR,
+// vkCreateXcbSurfaceKHR and VK_KHR_XCB_SURFACE_EXTENSION_NAME live here.
+#include <vulkan/vulkan_xcb.h>
+xcb_connection_t *g_xcb_conn = NULL;
+xcb_window_t g_xcb_win = 0;
+int g_xcb_w = 0;
+int g_xcb_h = 0;
 #endif
 
 bool g_is_ready = false;
@@ -264,7 +273,7 @@ static int CreateInstance(void) {
         return 0;
 
     }
-#else
+#elif defined(__APPLE__)
     const char *extensions[] = {
 
         VK_KHR_SURFACE_EXTENSION_NAME,
@@ -286,6 +295,32 @@ static int CreateInstance(void) {
     // MoltenVK is a portability implementation: without this flag the
     // loader hides it and vkEnumeratePhysicalDevices returns nothing.
     ci.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+
+    if (vkCreateInstance(&ci, NULL, &g_inst) != VK_SUCCESS) {
+
+        fprintf(stderr, "Failed to create Vulkan instance!\n");
+
+        return 0;
+
+    }
+#else /* __linux__ */
+    const char *extensions[] = {
+
+        VK_KHR_SURFACE_EXTENSION_NAME,
+
+        VK_KHR_XCB_SURFACE_EXTENSION_NAME
+
+    };
+
+    VkInstanceCreateInfo ci = {0};
+
+    ci.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+
+    ci.pApplicationInfo = &app_info;
+
+    ci.enabledExtensionCount = 2;
+
+    ci.ppEnabledExtensionNames = extensions;
 
     if (vkCreateInstance(&ci, NULL, &g_inst) != VK_SUCCESS) {
 
@@ -317,7 +352,7 @@ static int CreateSurface(void) {
         return 0;
 
     }
-#else
+#elif defined(__APPLE__)
     VkMetalSurfaceCreateInfoEXT ci = {0};
 
     ci.sType = VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT;
@@ -327,6 +362,22 @@ static int CreateSurface(void) {
     if (vkCreateMetalSurfaceEXT(g_inst, &ci, NULL, &g_surface) != VK_SUCCESS) {
 
         fprintf(stderr, "Failed to create Metal surface!\n");
+
+        return 0;
+
+    }
+#else /* __linux__ */
+    VkXcbSurfaceCreateInfoKHR ci = {0};
+
+    ci.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
+
+    ci.connection = g_xcb_conn;
+
+    ci.window = g_xcb_win;
+
+    if (vkCreateXcbSurfaceKHR(g_inst, &ci, NULL, &g_surface) != VK_SUCCESS) {
+
+        fprintf(stderr, "Failed to create XCB surface!\n");
 
         return 0;
 
@@ -387,7 +438,7 @@ static void CreateLogicalDevice(void) {
     dci.enabledExtensionCount = 1;
 
     dci.ppEnabledExtensionNames = exts;
-#else
+#elif defined(__APPLE__)
     const char *exts[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME, "VK_KHR_portability_subset" };
 
     VkDeviceCreateInfo dci = {0};
@@ -399,6 +450,20 @@ static void CreateLogicalDevice(void) {
     dci.pQueueCreateInfos = &qci;
 
     dci.enabledExtensionCount = 2;
+
+    dci.ppEnabledExtensionNames = exts;
+#else /* __linux__ */
+    const char *exts[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+
+    VkDeviceCreateInfo dci = {0};
+
+    dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+
+    dci.queueCreateInfoCount = 1;
+
+    dci.pQueueCreateInfos = &qci;
+
+    dci.enabledExtensionCount = 1;
 
     dci.ppEnabledExtensionNames = exts;
 #endif
@@ -1428,7 +1493,7 @@ void Render_Init(HWND hwnd, int width, int height, HINSTANCE hinst) {
     g_hinst = hinst;
 
     g_swapchain_ext = (VkExtent2D){(uint32_t)width, (uint32_t)height};
-#else
+#elif defined(__APPLE__)
 void Render_Init(void *metal_layer, int width, int height) {
 
     g_metal_layer = metal_layer;
@@ -1436,6 +1501,18 @@ void Render_Init(void *metal_layer, int width, int height) {
     // The swapchain must track the CAMetalLayer's PHYSICAL pixel size
     // (drawableSize), not the requested point size.
     Mac_GetDrawableSize(&width, &height);
+
+    g_swapchain_ext = (VkExtent2D){(uint32_t)width, (uint32_t)height};
+#else /* __linux__ */
+void Render_Init(xcb_connection_t *conn, xcb_window_t win, int width, int height) {
+
+    g_xcb_conn = conn;
+
+    g_xcb_win = win;
+
+    g_xcb_w = width;
+
+    g_xcb_h = height;
 
     g_swapchain_ext = (VkExtent2D){(uint32_t)width, (uint32_t)height};
 #endif
@@ -1578,8 +1655,11 @@ void RecreateSwapchain(void) {
         width = rect.right - rect.left;
         height = rect.bottom - rect.top;
     }
-#else
+#elif defined(__APPLE__)
     Mac_GetDrawableSize(&width, &height);
+#else /* __linux__ */
+    width = g_xcb_w;
+    height = g_xcb_h;
 #endif
     if (width == 0 || height == 0) return;
 

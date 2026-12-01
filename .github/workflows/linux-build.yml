@@ -1,0 +1,41 @@
+name: linux-build
+
+on:
+  push:
+    paths:
+      - "native/**"
+      - ".github/workflows/linux-build.yml"
+  pull_request:
+    paths:
+      - "native/**"
+      - ".github/workflows/linux-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Install toolchain and headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libvulkan-dev libxcb1-dev
+
+      - name: Build vulkan_core.so
+        run: bash native/build_linux.sh
+
+      - name: Check the shared object
+        run: |
+          file dist/release/vulkan_core.so
+          nm -D --defined-only dist/release/vulkan_core.so | grep -E ' (Vulkan_Init|Vulkan_Tick|AddRect|SaveScreenshotRawBGRA)$'
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: vulkan_core-linux-x86_64
+          path: dist/release/vulkan_core.so
+          if-no-files-found: error
