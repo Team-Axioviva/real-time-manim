@@ -51,6 +51,20 @@ Il faut un GPU/driver Vulkan, et `ffmpeg` dans le `PATH` pour enregistrer. **mac
 aussi MoltenVK à l'exécution (`brew install molten-vk`) ; sur Mac Intel, vous pouvez compiler le
 dylib avec `bash native/build_mac.sh`.
 
+**Linux** communique avec X11 via XCB : un bureau XWayland fonctionne donc aussi. Il n'y a pas
+encore de wheel Linux sur PyPI : compilez la bibliothèque partagée une fois, elle sera ensuite
+chargée à côté du paquet.
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # exécution (Debian/Ubuntu)
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # seulement pour compiler
+bash native/build_linux.sh --install          # -> real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # test de fumée
+```
+
+Une machine **sans bureau** (serveur, conteneur, session SSH nue) n'a pas d'affichage et lève
+`RuntimeError: no X11 display ...`. Pour exporter des images sans écran, lancez-la sous Xvfb
+(`Xvfb :99 & DISPLAY=:99 python scene.py`).
 ---
 
 ## Démarrage rapide

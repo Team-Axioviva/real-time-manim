@@ -77,21 +77,27 @@ class PlatformWheel(_bdist_wheel):
 class PlatformBuildPy(build_py):
     """Put only the current platform's native binary in the wheel.
 
-    Both binaries live in the source tree (and in the sdist, so either platform
-    can build from source), but a macOS wheel has no use for the Windows DLL or
-    vice versa -- they were 251 KB of dead weight each.
+    All three binaries live in the source tree (and in the sdist, so any
+    platform can build from source), but a macOS wheel has no use for the
+    Windows DLL or the Linux .so, and so on -- dead weight per wheel.
     """
 
-    _FOREIGN = {"darwin": "vulkan_core.dll", "win32": "vulkan_core.dylib"}
+    _FOREIGN = {
+        "darwin": ("vulkan_core.dll", "vulkan_core.so"),
+        "win32": ("vulkan_core.dylib", "vulkan_core.so"),
+        # A Linux wheel carries the .so and neither of the others.
+        "linux": ("vulkan_core.dll", "vulkan_core.dylib"),
+    }
 
     def run(self):
         super().run()
         foreign = self._FOREIGN.get(sys.platform)
         if not foreign:
             return
-        stale = os.path.join(self.build_lib, "real_time_manim", foreign)
-        if os.path.exists(stale):
-            os.remove(stale)
+        for name in foreign:
+            stale = os.path.join(self.build_lib, "real_time_manim", name)
+            if os.path.exists(stale):
+                os.remove(stale)
 
 
 def _stub_packages():

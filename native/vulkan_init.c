@@ -266,9 +266,12 @@ static int CreateInstance(void) {
 
     ci.ppEnabledExtensionNames = extensions;
 
-    if (vkCreateInstance(&ci, NULL, &g_inst) != VK_SUCCESS) {
+    VkResult create_res = vkCreateInstance(&ci, NULL, &g_inst);
 
-        fprintf(stderr, "Failed to create Vulkan instance!\n");
+    if (create_res != VK_SUCCESS) {
+
+        fprintf(stderr, "Failed to create Vulkan instance! (VkResult %d)\n",
+                (int)create_res);
 
         return 0;
 
@@ -322,9 +325,47 @@ static int CreateInstance(void) {
 
     ci.ppEnabledExtensionNames = extensions;
 
-    if (vkCreateInstance(&ci, NULL, &g_inst) != VK_SUCCESS) {
+    VkResult create_res = vkCreateInstance(&ci, NULL, &g_inst);
 
-        fprintf(stderr, "Failed to create Vulkan instance!\n");
+    if (create_res != VK_SUCCESS) {
+
+        fprintf(stderr, "Failed to create Vulkan instance! (VkResult %d)\n",
+                (int)create_res);
+
+        // -9 is VK_ERROR_EXTENSION_NOT_PRESENT: the loader cannot offer
+        // VK_KHR_xcb_surface when no Vulkan driver (ICD) is installed, which is
+        // the usual cause on a machine without a GPU/driver.
+        uint32_t ext_count = 0;
+
+        vkEnumerateInstanceExtensionProperties(NULL, &ext_count, NULL);
+
+        int has_xcb = 0;
+
+        if (ext_count) {
+
+            VkExtensionProperties *props =
+                (VkExtensionProperties *)malloc(sizeof(*props) * ext_count);
+
+            if (props &&
+                vkEnumerateInstanceExtensionProperties(NULL, &ext_count, props)
+                    == VK_SUCCESS) {
+
+                for (uint32_t i = 0; i < ext_count; i++) {
+
+                    if (strcmp(props[i].extensionName, "VK_KHR_xcb_surface") == 0)
+                        has_xcb = 1;
+
+                }
+
+            }
+
+            free(props);
+
+        }
+
+        fprintf(stderr, "  %u instance extension(s) available; "
+                        "VK_KHR_xcb_surface=%s\n", ext_count,
+                has_xcb ? "yes" : "NO");
 
         return 0;
 

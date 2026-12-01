@@ -51,6 +51,19 @@ Vulkan सपोर्ट वाला GPU/ड्राइवर चाहिए
 **macOS** पर रनटाइम में MoltenVK भी चाहिए (`brew install molten-vk`); Intel Mac पर
 `bash native/build_mac.sh` से dylib बना सकते हैं।
 
+**Linux** XCB के ज़रिए X11 से बात करता है, इसलिए XWayland डेस्कटॉप भी चलेगा। PyPI पर Linux के लिए
+wheel अभी नहीं है: शेयर्ड लाइब्रेरी एक बार खुद बनाएँ, फिर वह पैकेज के पास से लोड हो जाएगी।
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # रनटाइम (Debian/Ubuntu)
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # सिर्फ़ बिल्ड के लिए
+bash native/build_linux.sh --install          # -> real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # स्मोक टेस्ट
+```
+
+**डेस्कटॉप के बिना** मशीन (सर्वर, कंटेनर, सिर्फ़ SSH सेशन) के पास कोई डिस्प्ले नहीं होता और वह
+`RuntimeError: no X11 display ...` देती है। हेडलेस फ़्रेम एक्सपोर्ट के लिए Xvfb के नीचे चलाएँ
+(`Xvfb :99 & DISPLAY=:99 python scene.py`)।
 ---
 
 ## त्वरित शुरुआत

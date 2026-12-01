@@ -261,10 +261,12 @@ void RecordCommandBuffer(VkCommandBuffer cmd_buf, uint32_t img_idx,
     }
 #endif
 
-#ifdef _WIN32
-    // Windows readback: copy the image into the staging buffer inside this
-    // command buffer, before present -- afterwards the presentation engine owns
-    // the image and reading it gives undefined (observed: stale/black) pixels.
+#if !defined(__APPLE__)
+    // Windows and Linux share the in-frame readback (readback_common.c): the
+    // copy goes into the staging ring inside this command buffer, before
+    // present -- afterwards the presentation engine owns the image and reading
+    // it gives undefined (observed: stale/black) pixels.  macOS uses its own
+    // MoltenVK two-phase path above.
     Platform_RecordReadbackCopy(cmd_buf, img_idx, g_current_frame);
 #endif
 

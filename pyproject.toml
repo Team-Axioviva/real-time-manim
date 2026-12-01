@@ -85,6 +85,7 @@ real_time_manim = [
     "py.typed",
     "vulkan_core.dll",
     "vulkan_core.dylib",
+    "vulkan_core.so",
     "logo.ico",
     "wait.ico",
     # data files of the bundled ManimCE copy

@@ -51,6 +51,20 @@ Necesitas una GPU/driver con Vulkan y `ffmpeg` en el `PATH` para grabar. **macOS
 requiere MoltenVK en tiempo de ejecución (`brew install molten-vk`); en Mac Intel puedes compilar
 el dylib con `bash native/build_mac.sh`.
 
+**Linux** habla con X11 a través de XCB, así que un escritorio XWayland también sirve. Todavía no
+hay wheel para Linux en PyPI: compila la biblioteca compartida una vez y después se carga junto al
+paquete.
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # runtime (Debian/Ubuntu)
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # solo para compilar
+bash native/build_linux.sh --install          # -> real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # prueba rápida
+```
+
+Una máquina **sin escritorio** (servidor, contenedor, sesión SSH sin X) no tiene pantalla y lanza
+`RuntimeError: no X11 display ...`. Para exportar fotogramas sin cabeza, ejecútalo bajo Xvfb
+(`Xvfb :99 & DISPLAY=:99 python scene.py`).
 ---
 
 ## Inicio rápido

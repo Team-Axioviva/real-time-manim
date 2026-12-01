@@ -52,6 +52,19 @@ Vulkan을 지원하는 GPU/드라이버가 필요하고, 녹화에는 `ffmpeg`�
 **macOS**는 런타임에 MoltenVK도 필요합니다(`brew install molten-vk`). Intel Mac에서는
 `bash native/build_mac.sh`로 dylib을 직접 빌드할 수 있습니다.
 
+**Linux**는 XCB를 통해 X11과 통신하므로 XWayland 데스크톱에서도 동작합니다. Linux용 wheel은 아직
+PyPI에 없습니다. 공유 라이브러리를 한 번 빌드하면 패키지 옆에서 자동으로 로드됩니다.
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # 런타임 (Debian/Ubuntu)
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # 빌드할 때만
+bash native/build_linux.sh --install          # -> real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # 스모크 테스트
+```
+
+**데스크톱이 없는** 머신(서버, 컨테이너, 순수 SSH 세션)은 표시할 화면이 없어
+`RuntimeError: no X11 display ...`를 던집니다. 헤드리스로 프레임을 내보내려면 Xvfb에서 실행하세요
+(`Xvfb :99 & DISPLAY=:99 python scene.py`).
 ---
 
 ## 빠른 시작

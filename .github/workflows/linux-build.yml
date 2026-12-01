@@ -39,3 +39,52 @@ jobs:
           name: vulkan_core-linux-x86_64
           path: dist/release/vulkan_core.so
           if-no-files-found: error
+
+  runtime:
+    # A real GPU is not needed: Mesa's lavapipe is a software Vulkan device, and
+    # Xvfb gives the XCB backend a display to create its (hidden) window on.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Install build, Vulkan, X and text dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libvulkan-dev libxcb1-dev \
+            mesa-vulkan-drivers vulkan-tools xvfb \
+            libcairo2 libpango-1.0-0 libpangoft2-1.0-0 libgdk-pixbuf-2.0-0 \
+            pkg-config libpango1.0-dev libcairo2-dev python3-dev \
+            fonts-dejavu-core
+
+      - name: Build and install the shared object
+        run: bash native/build_linux.sh --install
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Show which Vulkan driver the runner sees
+        run: |
+          ls -l /usr/share/vulkan/icd.d/ || true
+          vulkaninfo --summary || true
+
+      - name: Render a frame headlessly (Xvfb + lavapipe)
+        run: |
+          ICD=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+          if [ -f "$ICD" ]; then
+            export VK_ICD_FILENAMES="$ICD"
+            export VK_DRIVER_FILES="$ICD"
+            echo "using $ICD"
+          fi
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python scripts/linux_smoke.py
+
+      - name: No display means a clear error, not a blank frame
+        # The script exits 0 only when the message names the missing display.
+        run: env -u DISPLAY python scripts/linux_no_display_check.py

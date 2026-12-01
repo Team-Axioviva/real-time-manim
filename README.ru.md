@@ -50,6 +50,19 @@ Silicon); нативная сборка не нужна.
 время выполнения (`brew install molten-vk`); на Intel Mac dylib можно собрать командой
 `bash native/build_mac.sh`.
 
+**Linux** общается с X11 через XCB, поэтому рабочий стол XWayland тоже подходит. Колеса для Linux
+на PyPI пока нет: соберите разделяемую библиотеку один раз, дальше она подхватывается рядом с пакетом.
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # для запуска (Debian/Ubuntu)
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # только для сборки
+bash native/build_linux.sh --install          # -> real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # дымовой тест
+```
+
+На машине **без рабочего стола** (сервер, контейнер, чистый SSH-сеанс) подключаться некуда, и
+возникает `RuntimeError: no X11 display ...`. Для безэкранного экспорта кадров запускайте под Xvfb
+(`Xvfb :99 & DISPLAY=:99 python scene.py`).
 ---
 
 ## Быстрый старт

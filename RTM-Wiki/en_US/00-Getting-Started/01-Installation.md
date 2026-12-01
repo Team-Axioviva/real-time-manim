@@ -76,6 +76,53 @@ MACOSX_DEPLOYMENT_TARGET=12 python3 -m pip install real-time-manim
 
 Building the native library from source is `bash native/build_mac.sh` (only needed for repo development).
 
+### Vulkan on Linux (X11/XCB)
+
+The Linux renderer opens an X11 window through XCB, so any desktop works — including Wayland
+desktops, which reach it through XWayland. Install the Vulkan loader and the X client library:
+
+```bash
+# Debian / Ubuntu
+sudo apt install libvulkan1 libxcb1
+
+# Fedora
+sudo dnf install vulkan-loader libxcb
+
+# Arch
+sudo pacman -S vulkan-icd-loader libxcb
+```
+
+There is **no Linux wheel on PyPI yet**, so build the shared object once and install it next to the
+package:
+
+```bash
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # compiler + headers
+bash native/build_linux.sh --install                          # -> real_time_manim/vulkan_core.so
+```
+
+`native/build_linux.sh` is the equivalent of `build.ps1` / `build_mac.sh`: it compiles the same
+sources with `cc -fPIC -shared`, links `-lvulkan -lxcb`, and writes `dist/release/vulkan_core.so`
+(`--install` copies it into the package). The SPIR-V shaders are checked in, so no shader compiler is
+needed.
+
+**A desktop session is required.** A machine with no display — a server, a container, a bare SSH
+session — has nothing for the window to attach to, and RTM says so:
+
+```
+RuntimeError: no X11 display: DISPLAY is unset, so the renderer cannot open a window.
+real-time-manim needs a desktop session; on a headless machine run it under Xvfb ...
+```
+
+For headless frame export, run it under Xvfb:
+
+```bash
+Xvfb :99 -screen 0 1920x1080x24 &
+DISPLAY=:99 python scene.py
+```
+
+GPU note: the Vulkan driver comes from your graphics driver (Mesa or the vendor package); a software
+driver (Mesa `lavapipe`) also works, which is how the project's CI renders frames without a GPU.
+
 ## 4. Install ffmpeg (needed for video recording)
 
 When recording, RTM relies on ffmpeg to composite the frames into an mp4, so ffmpeg must be on your `PATH`:
@@ -88,6 +135,11 @@ brew install ffmpeg
 ```bash
 # Windows: winget, or download from the official site and add it to PATH
 winget install ffmpeg
+```
+
+```bash
+# Linux
+sudo apt install ffmpeg
 ```
 
 Verify:

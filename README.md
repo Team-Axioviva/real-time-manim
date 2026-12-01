@@ -49,6 +49,20 @@ Silicon); no native build step.
 You need a Vulkan GPU/driver, and `ffmpeg` on `PATH` to record. **macOS** also needs MoltenVK at
 runtime (`brew install molten-vk`); Intel Macs can build the dylib with `bash native/build_mac.sh`.
 
+**Linux** talks to X11 through XCB, so an XWayland desktop works too. A Linux wheel is not on PyPI
+yet: build the shared object once, then it is picked up from next to the package.
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # runtime (Debian/Ubuntu)
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # only to build
+bash native/build_linux.sh --install          # -> real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # smoke test
+```
+
+A machine **without a desktop** (a server, a container, a bare SSH session) has no display to
+attach to and raises `RuntimeError: no X11 display ...`. Run it under Xvfb for headless frame
+export (`Xvfb :99 & DISPLAY=:99 python scene.py`).
+
 ---
 
 ## Quick start

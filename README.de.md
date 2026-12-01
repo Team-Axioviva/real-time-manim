@@ -53,6 +53,20 @@ Du brauchst eine Vulkan-fähige GPU/treiber und `ffmpeg` im `PATH` zum Aufzeichn
 **macOS** benötigt zur Laufzeit zusätzlich MoltenVK (`brew install molten-vk`); auf Intel-Macs
 kannst du die dylib mit `bash native/build_mac.sh` selbst bauen.
 
+**Linux** spricht über XCB mit X11, ein XWayland-Desktop funktioniert also ebenfalls. Ein
+Linux-Wheel gibt es noch nicht auf PyPI: die Shared Library einmal selbst bauen, danach wird sie
+neben dem Paket gefunden.
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # Laufzeit (Debian/Ubuntu)
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # nur zum Bauen
+bash native/build_linux.sh --install          # -> real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # Rauchtest
+```
+
+Eine Maschine **ohne Desktop** (Server, Container, reine SSH-Sitzung) hat kein Display und wirft
+`RuntimeError: no X11 display ...`. Für kopflosen Frame-Export unter Xvfb starten
+(`Xvfb :99 & DISPLAY=:99 python scene.py`).
 ---
 
 ## Schnellstart

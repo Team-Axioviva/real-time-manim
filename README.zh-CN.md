@@ -48,6 +48,19 @@ wheel 内置对应平台的二进制（Windows 为 `vulkan_core.dll`，Apple Sil
 Vulkan 的 GPU/驱动，录制视频还需要 `ffmpeg` 在 `PATH` 中。**macOS** 运行时还需要 MoltenVK
 （`brew install molten-vk`）；Intel Mac 可用 `bash native/build_mac.sh` 自行构建 dylib。
 
+**Linux** 通过 XCB 走 X11，所以 XWayland 桌面同样可用。Linux 的 wheel 还没上 PyPI：先本地编译一次，
+之后它会从包目录旁被自动加载。
+
+```bash
+sudo apt install libvulkan1 libxcb1 ffmpeg   # 运行时（Debian/Ubuntu）
+sudo apt install build-essential libvulkan-dev libxcb1-dev   # 仅在需要编译时
+bash native/build_linux.sh --install          # 生成 real_time_manim/vulkan_core.so
+python -c "import real_time_manim"            # 冒烟测试
+```
+
+**没有桌面的机器**（服务器、容器、纯 SSH 会话）没有可挂载的显示，会抛出
+`RuntimeError: no X11 display ...`。需要无头导出帧时用 Xvfb：`Xvfb :99 & DISPLAY=:99 python scene.py`。
+
 ---
 
 ## 快速开始

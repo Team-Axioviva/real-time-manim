@@ -70,6 +70,25 @@ def _post_from_env():
     return params
 
 
+def _raise_init_failed():
+    """Explain a failed window/device creation in terms the platform implies.
+
+    The generic "Vulkan_Init failed" sent Linux users looking at their GPU
+    driver when the actual problem was a missing DISPLAY (a server, a container,
+    a bare SSH session).
+    """
+    if sys.platform.startswith("linux") and not (
+        os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    ):
+        raise RuntimeError(
+            "no X11 display: DISPLAY is unset, so the renderer cannot open a "
+            "window. real-time-manim needs a desktop session; on a headless "
+            "machine run it under Xvfb (Xvfb :99 & DISPLAY=:99 python ...) or "
+            "on a machine with a display."
+        )
+    raise RuntimeError("Vulkan window initialization failed")
+
+
 class CoreMixin:
     # This renderer supports exactly ONE output format: 1920x1080 at 60 fps.
     # Anything smaller is refused rather than silently accepted, because a small
@@ -188,15 +207,20 @@ class CoreMixin:
             ]
             lib_kind = "vulkan_core.dll"
             build_hint = "native/build.ps1 (requires Vulkan SDK + MinGW-w64)"
+        elif sys.platform.startswith("linux"):
+            candidates = [
+                os.path.join(base_dir, "vulkan_core.so"),
+                os.path.normpath(os.path.join(base_dir, "..", "dist", "release", "vulkan_core.so")),
+                os.path.normpath(os.path.join(base_dir, "..", "dist", "debug", "vulkan_core.so")),
+            ]
+            lib_kind = "vulkan_core.so"
+            build_hint = "native/build_linux.sh (requires libvulkan-dev + libxcb1-dev)"
         else:
-            # Falling into the Windows branch used to report "vulkan_core.dll
-            # not found" on Linux, which sent the reader looking for a file
-            # that does not exist for their platform at all.
             raise RuntimeError(
-                "real-time-manim ships native Vulkan backends for Windows and "
-                "macOS only; %r is not supported. Run on Windows or macOS, or "
-                "build a native backend for this platform and place it next "
-                "to real_time_manim/." % sys.platform
+                "real-time-manim ships native Vulkan backends for Windows, "
+                "macOS and Linux (X11); %r is not supported. Run on one of "
+                "those, or build a native backend for this platform and place "
+                "it next to real_time_manim/." % sys.platform
             )
         dll_path = next((p for p in candidates if os.path.exists(p)), None)
         if dll_path is None:
@@ -349,10 +373,10 @@ class CoreMixin:
                 # Create the window without ever showing it: offline work
                 # (frame export, fast record) must not pop a window up.
                 if not init_ex(w, h, 1):
-                    raise RuntimeError("Vulkan_InitEx failed")
+                    _raise_init_failed()
             else:
                 if self.dll.Vulkan_Init(w, h) != 1:
-                    raise RuntimeError("Vulkan_Init failed")
+                    _raise_init_failed()
                 if self.hidden:
                     # Older DLL without hidden creation: hide right after
                     # building.

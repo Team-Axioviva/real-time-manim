@@ -18,6 +18,7 @@ include scripts/gen_manim_stubs.py
 # Windows DLL only, so every macOS install that fell back to it was broken).
 include real_time_manim/vulkan_core.dll
 include real_time_manim/vulkan_core.dylib
+include real_time_manim/vulkan_core.so
 
 # Crash/benchmark leftovers that must never leak into an sdist.
 global-exclude *.py[cod]
