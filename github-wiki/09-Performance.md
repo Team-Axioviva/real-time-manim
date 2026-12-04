@@ -46,10 +46,10 @@ What travels and what does not:
 
 - **The order of magnitude travels for GPU-bound rows.** Images stay at 9–16×, the painter at
   ~1.5×, dense vector at ~1.5×.
-- **The sign does not travel for light rows.** Text and static backdrop are 23 % and 42 % *slower*
-  than CE on this Mac. Both are dominated by the fixed cost of reading back and encoding a 1080p
-  frame; the M4 encodes H.264 fast enough that Cairo's CPU drawing — which needs no readback at
-  all — wins.
+- **The sign does not travel for light rows.** Text and static backdrop run at **77 % and 58 % of
+  CE's frame rate** on this Mac (13 vs 10 and 12 vs 7 ms/frame). Both are dominated by the fixed
+  cost of reading back and encoding a 1080p frame; the M4 encodes H.264 fast enough that Cairo's
+  CPU drawing - which needs no readback at all - wins.
 - **Absolute numbers travel even less.** RTM was faster on every row than on the reference laptop
   (vector 27 → 12 ms/f), but CE gained more on the light rows (static 20 → 7 ms/f).
 
