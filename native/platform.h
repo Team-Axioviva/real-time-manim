@@ -101,6 +101,13 @@ RTM_EXPORT int SaveScreenshotSlotBGRA(int slot, unsigned char *out,
 // macOS only: probe whether the rendered image can go to VideoToolbox
 // without a CPU readback (vt_record.m; run scripts/probe_mac_vt.py).
 RTM_EXPORT int Vulkan_VTProbe(void);
+
+// Opt-in recorder (RTM_MAC_VT=1): the swapchain image is blitted on the GPU
+// into an AVAssetWriter pixel buffer, so no 1080p readback and no ffmpeg pipe.
+RTM_EXPORT int Vulkan_VTStart(const char *path, int width, int height,
+                              int fps, int bitrate);
+RTM_EXPORT int Vulkan_VTCapture(int frame_index);
+RTM_EXPORT int Vulkan_VTFinish(void);
 #endif
 
 // Rendered polyline: up to MAX_STRIP_POINTS vertices, copied verbatim.  Exposed

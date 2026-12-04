@@ -222,7 +222,19 @@ class CoreMixin:
                 "those, or build a native backend for this platform and place "
                 "it next to real_time_manim/." % sys.platform
             )
+        # A source checkout can carry both the release dylib that ships inside
+        # the package and a freshly built one under ../dist.  Rebuilding only
+        # wrote dist/, and the stale bundled copy shadowed it -- the zero-copy
+        # probe reported "not exported" until the bundled file was moved aside
+        # by hand.  Prefer whichever is newer, so a rebuild takes effect
+        # without touching the installed layout.  A wheel install has no
+        # dist/, so this changes nothing there.
         dll_path = next((p for p in candidates if os.path.exists(p)), None)
+        if dll_path is not None and dll_path == candidates[0]:
+            dist_build = next((p for p in candidates[1:] if os.path.exists(p)), None)
+            if (dist_build is not None
+                    and os.path.getmtime(dist_build) > os.path.getmtime(dll_path)):
+                dll_path = dist_build
         if dll_path is None:
             raise FileNotFoundError(
                 f"{lib_kind} not found. If running from source, build it with {build_hint}."
