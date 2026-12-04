@@ -355,6 +355,7 @@ static int g_vt_frame_count = 0;
 static int rtm_append_frame(VTFrame *f) {
     if (!f->cb) return 0;
     [f->cb waitUntilCompleted];          // submitted one frame ago: ~free
+    [f->cb release];                     // balanced by the retain in VTCapture
     int waited = 0;
     while (!g_vt_input.readyForMoreMediaData && waited < 10000) {
         usleep(200);
@@ -433,7 +434,11 @@ int Vulkan_VTCapture(int frame_index) {
         VTFrame *f = &g_vt_frames[g_vt_frame_count++];
         f->pb = pb;
         f->cv = cv;
-        f->cb = cb;
+        // The capture's autorelease pool owns `cb`; the queue only keeps it
+        // alive until the blit completes, which is exactly when the next
+        // capture appends it.  Retain it for the slot or -waitUntilCompleted
+        // runs on freed memory (SIGSEGV at capture #3).
+        f->cb = [cb retain];
         f->index = frame_index;
         return 1;
     }
