@@ -251,8 +251,6 @@ int Vulkan_VTProbe(void) {
 static AVAssetWriter *g_vt_writer = nil;
 static AVAssetWriterInput *g_vt_input = nil;
 static AVAssetWriterInputPixelBufferAdaptor *g_vt_adaptor = nil;
-static CVMetalTextureCacheRef g_vt_cache = NULL;
-static id<MTLCommandQueue> g_vt_queue = nil;
 static int g_vt_w = 0, g_vt_h = 0, g_vt_fps = 60;
 
 int Vulkan_VTStart(const char *path, int width, int height, int fps, int bitrate) {
@@ -313,38 +311,25 @@ int Vulkan_VTStart(const char *path, int width, int height, int fps, int bitrate
         }
         [writer startSessionAtSourceTime:kCMTimeZero];
 
-        id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-        g_vt_queue = [device newCommandQueue];
-        if (!g_vt_queue
-                || CVMetalTextureCacheCreate(kCFAllocatorDefault, NULL, device,
-                                             NULL, &g_vt_cache) != kCVReturnSuccess) {
-            fprintf(stderr, "[vt] Metal texture cache unavailable\n");
-            [writer cancelWriting];
-            [adaptor release];
-            [input release];
-            [writer release];
-            return 0;
-        }
         g_vt_writer = writer;
         g_vt_input = input;
         g_vt_adaptor = adaptor;
         g_vt_w = width;
         g_vt_h = height;
         g_vt_fps = fps;
+        fprintf(stderr, "[vt] method A: wrapping swapchain IOSurfaces directly "
+                        "(%u swapchain images)\n", g_swapchain_img_count);
         fprintf(stderr, "[vt] recording %dx%d @ %d fps -> %s\n",
                 width, height, fps, path);
         return 1;
     }
 }
 
-// One frame that has been blitted but not appended yet.  Keeping two in
-// flight is the point of the pipeline: the GPU copy of frame N overlaps the
-// draw of frame N+1, so by the time we append N its command buffer has long
-// completed and the CPU never waits for the blit.
+// One frame whose swapchain IOSurface is wrapped in a CVPixelBuffer but not
+// appended yet.  Method A: VideoToolbox reads the drawable's IOSurface
+// directly, so there is nothing to blit and nothing to own but the wrapper.
 typedef struct {
     CVPixelBufferRef pb;
-    CVMetalTextureRef cv;
-    id<MTLCommandBuffer> cb;
     int index;
 } VTFrame;
 
@@ -353,9 +338,7 @@ static VTFrame g_vt_frames[VT_SLOTS];
 static int g_vt_frame_count = 0;
 
 static int rtm_append_frame(VTFrame *f) {
-    if (!f->cb) return 0;
-    [f->cb waitUntilCompleted];          // submitted one frame ago: ~free
-    [f->cb release];                     // balanced by the retain in VTCapture
+    if (!f->pb) return 0;
     int waited = 0;
     while (!g_vt_input.readyForMoreMediaData && waited < 10000) {
         usleep(200);
@@ -363,7 +346,6 @@ static int rtm_append_frame(VTFrame *f) {
     }
     BOOL ok = [g_vt_adaptor appendPixelBuffer:f->pb
                            withPresentationTime:CMTimeMake(f->index, g_vt_fps)];
-    CFRelease(f->cv);
     CVPixelBufferRelease(f->pb);
     memset(f, 0, sizeof(*f));
     return ok ? 1 : 0;
@@ -379,66 +361,47 @@ static int rtm_drain_frames(void) {
 }
 
 int Vulkan_VTCapture(int frame_index) {
-    if (!g_vt_adaptor || !g_vt_cache || !g_vt_queue) return 0;
+    if (!g_vt_adaptor) return 0;
 
     @autoreleasepool {
-        // Make room first: exactly one frame is appended per call, so at most
-        // VT_SLOTS-1 blits are in flight and their copies never pile up.
-        if (g_vt_frame_count >= VT_SLOTS - 1) {
+        // Method A: append the previous frame first -- its draw has long
+        // completed, and the swapchain has not reused its image yet.
+        if (g_vt_frame_count > 0) {
             if (!rtm_append_frame(&g_vt_frames[0])) return 0;
-            int left = g_vt_frame_count - 1;
-            memmove(&g_vt_frames[0], &g_vt_frames[1],
-                    sizeof(VTFrame) * (size_t)left);
-            g_vt_frame_count--;
-            memset(&g_vt_frames[g_vt_frame_count], 0, sizeof(VTFrame));
+            g_vt_frame_count = 0;
         }
 
         id<MTLTexture> src = rtm_export_swapchain_texture();
         if (!src || (int)src.width != g_vt_w || (int)src.height != g_vt_h) {
             return 0;
         }
-        // The draw is asynchronous; the blit must not read a frame that is
-        // still being rendered.  This is the only CPU stall left -- the blit
-        // itself is appended one capture later.
-        if (g_gfx_queue) vkQueueWaitIdle(g_gfx_queue);
+        IOSurfaceRef surface = src.iosurface;
+        if (!surface) return 0;          // cannot zero-copy this drawable
 
         CVPixelBufferRef pb = NULL;
-        if (CVPixelBufferPoolCreatePixelBuffer(NULL, g_vt_adaptor.pixelBufferPool, &pb)
-                != kCVReturnSuccess || !pb) {
-            return 0;
+        if (CVPixelBufferCreateWithIOSurface(kCFAllocatorDefault, surface,
+                                             NULL, &pb) != kCVReturnSuccess
+                || !pb) {
+            return 0;                    // fall back to Method B
         }
-        CVMetalTextureRef cv = NULL;
-        if (CVMetalTextureCacheCreateTextureFromImage(
-                kCFAllocatorDefault, g_vt_cache, pb, NULL,
-                MTLPixelFormatBGRA8Unorm, g_vt_w, g_vt_h, 0, &cv)
-                != kCVReturnSuccess || !cv) {
-            CVPixelBufferRelease(pb);
-            return 0;
-        }
-        id<MTLTexture> dst = CVMetalTextureGetTexture(cv);
-        if (!dst) {
-            CFRelease(cv);
-            CVPixelBufferRelease(pb);
-            return 0;
-        }
-        id<MTLCommandBuffer> cb = [g_vt_queue commandBuffer];
-        id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
-        [blit copyFromTexture:src sourceSlice:0 sourceLevel:0
-                 sourceOrigin:MTLOriginMake(0, 0, 0)
-                   sourceSize:MTLSizeMake(g_vt_w, g_vt_h, 1)
-                    toTexture:dst destinationSlice:0 destinationLevel:0
-           destinationOrigin:MTLOriginMake(0, 0, 0)];
-        [blit endEncoding];
-        [cb commit];                     // not waited: drained next capture
-
+        // The drawable IOSurface carries the layer's sRGB ICC profile.  Left
+        // alone, VT applies an sRGB -> 709 transfer to the source and
+        // saturated colours come out ~8 levels darker than the x264 pipe
+        // (measured: static-row MAD 4.6, saturated-pixel signed delta -8).
+        // The writer converts BGRA -> 709 itself, exactly like the adaptor's
+        // pooled buffers, so declare the source 709 and drop the ICC profile.
+        CVBufferRemoveAttachment(pb, kCVImageBufferCGColorSpaceKey);
+        CVBufferSetAttachment(pb, kCVImageBufferColorPrimariesKey,
+                              kCVImageBufferColorPrimaries_ITU_R_709_2,
+                              kCVAttachmentMode_ShouldPropagate);
+        CVBufferSetAttachment(pb, kCVImageBufferTransferFunctionKey,
+                              kCVImageBufferTransferFunction_ITU_R_709_2,
+                              kCVAttachmentMode_ShouldPropagate);
+        CVBufferSetAttachment(pb, kCVImageBufferYCbCrMatrixKey,
+                              kCVImageBufferYCbCrMatrix_ITU_R_709_2,
+                              kCVAttachmentMode_ShouldPropagate);
         VTFrame *f = &g_vt_frames[g_vt_frame_count++];
         f->pb = pb;
-        f->cv = cv;
-        // The capture's autorelease pool owns `cb`; the queue only keeps it
-        // alive until the blit completes, which is exactly when the next
-        // capture appends it.  Retain it for the slot or -waitUntilCompleted
-        // runs on freed memory (SIGSEGV at capture #3).
-        f->cb = [cb retain];
         f->index = frame_index;
         return 1;
     }
@@ -449,6 +412,10 @@ int Vulkan_VTFinish(void) {
 
     int ok = 0;
     @autoreleasepool {
+        // The last pending frame is still mapped to a drawable; make sure its
+        // draw (and therefore its present) is done before VT reads it.  One
+        // queue wait for the whole recording, not one per frame.
+        if (g_gfx_queue) vkQueueWaitIdle(g_gfx_queue);
         rtm_drain_frames();              // the frames still in flight
         [g_vt_input markAsFinished];
         dispatch_semaphore_t done = dispatch_semaphore_create(0);
@@ -462,13 +429,6 @@ int Vulkan_VTFinish(void) {
             fprintf(stderr, "[vt] finish: %s\n",
                     [[[g_vt_writer error] localizedDescription] UTF8String]);
         }
-        if (g_vt_cache) {
-            CVMetalTextureCacheFlush(g_vt_cache, 0);
-            CFRelease(g_vt_cache);
-            g_vt_cache = NULL;
-        }
-        [g_vt_queue release];
-        g_vt_queue = nil;
         [g_vt_adaptor release];
         g_vt_adaptor = nil;
         [g_vt_input release];
