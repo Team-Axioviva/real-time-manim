@@ -9,7 +9,9 @@ O RTM não tem linha de comando `manim` e não lê o `config` do manim: a **grav
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | Parâmetro | Tipo | Padrão | Descrição |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | quando `False`, um arquivo de destino que já existe gera `FileExistsError` |
 | `cleanup` | `bool` | `True` | remove a saída transitória desta execução após a gravação; os caches compartilhados `media/Tex` / `media/texts` sobrevivem. `False` mantém também a saída transitória desta execução |
 | `verbose` | `bool` | `True` | se deve imprimir a linha de progresso de cada janela |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` muda o padrão) | processos worker, ver "Gravações paralelas" |
 
 **Retorna**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files` é a saída que realmente existe no disco (vazio quando `count_only`).
 
 **Gravações paralelas** (`jobs=N`) executam a cena em vários processos. Cada worker ainda precisa reconstruir os mobjects (cenas manim não são picklable), mas dados puros caros podem ser preparados uma vez: coloque-os em um `@classmethod prepare()` e leia com `prepared()`. O processo pai calcula uma vez e cada worker carrega o pickle.
+
+Para não passar `jobs=` em cada chamada, defina a variável de ambiente: `export RTM_JOBS=auto` (ou `RTM_JOBS=4`), e todo `fast_record_scene` daquele shell passa a segui-la. Um argumento explícito tem prioridade, incluindo `jobs=1` para forçar uma passada com a variável definida; um valor ilegível é ignorado em vez de falhar.
+
+Uma passada usa um núcleo de Python mais o codificador (~3 núcleos numa máquina de 16), então **dividir é o único interruptor que usa mais núcleos**. Medido numa cena de 1080 quadros: 14,0 s / 3,4 núcleos numa passada, 8,9 s / 8,5 núcleos com `RTM_JOBS=auto`.
+
+> Um clipe com `jobs=N` renderiza **os mesmos quadros** que uma passada (`jobs=None`) — verificado quadro a quadro com 240 e 1080, incluindo cenas com updater —, mas os dois `.mp4` não são idênticos byte a byte: cada worker codifica o seu segmento e as partes são unidas com `-c copy`, então cada segmento começa num IDR e o x264 reconstrói esses quadros de forma ligeiramente diferente. Para julgar se o *renderizador* concorda, codifique sem perdas (`crf=0`, onde a reconstrução é a entrada) e compare quadros; os comandos estão em `tests/README.md`. Cenas que dependem dos efeitos de `finish()` de cada animação devem continuar com `jobs=None`.
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ Saída medida (em ordem):
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | Parâmetro | Tipo | Padrão | Descrição |

@@ -126,7 +126,7 @@ Two traps this avoids:
 | surface looks like a screw thread | unsmoothed extracted profile; see §5 |
 | outlines glow white from behind | `set_opacity` filled the closed path; use `set_stroke` |
 | a shape vanishes at the start | `FadeIn` on a pre-zeroed mobject; see §6 |
-| parallel render differs from `--jobs 1` | incremental state in a custom animation; see §6 |
+| parallel render differs from `--jobs 1` | incremental state in a custom animation; see §6 (compare lossless — segment-wise encoding changes the bytes, not the frames) |
 | mesh disappears in the last shot | batch over `MAX_QUADS`; check the profile × azimuth product |
 | five hues, none dominant | more than three accents; collapse to one accent + warm highlight |
 
@@ -137,7 +137,7 @@ Two traps this avoids:
 - [ ] ≤ 3 accents per frame (7-colour palette); text ≥ 24 px; strokes ≥ 2 px.
 - [ ] Every camera move eased; no move starts before the previous reveal settles.
 - [ ] Contact sheet reviewed at full size (title safe, subject framed, captions legible).
-- [ ] `--jobs 1` and `--jobs 4` render identical first/middle/last frames.
+- [ ] `--jobs 1` and `--jobs 4` render identical first/middle/last frames (lossless compare).
 - [ ] Mesh under `MAX_QUADS`; no `set_opacity`-filled outlines; custom animation state is `f(t)`.
 - [ ] Encoded MP4 checked at 0.5 s / midpoint / last second.
 

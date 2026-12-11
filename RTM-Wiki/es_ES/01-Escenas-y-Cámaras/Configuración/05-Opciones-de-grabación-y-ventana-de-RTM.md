@@ -9,7 +9,9 @@ RTM no tiene línea de comandos de `manim` y no lee el `config` de manim: **la g
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | Parámetro | Tipo | Por defecto | Descripción |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | cuando es `False`, un archivo de destino que ya existe lanza `FileExistsError` |
 | `cleanup` | `bool` | `True` | elimina la salida transitoria de esta ejecución después de grabar; las cachés compartidas `media/Tex` / `media/texts` se conservan. `False` también conserva la salida transitoria de esta ejecución |
 | `verbose` | `bool` | `True` | si se imprime la línea de progreso de cada ventana |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` cambia el valor por defecto) | procesos worker, ver «Grabaciones en paralelo» |
 
 **Devuelve**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files` es la salida que existe realmente en disco (vacía cuando `count_only`).
 
 **Grabaciones en paralelo** (`jobs=N`) ejecutan la escena en varios procesos. Cada worker sigue teniendo que reconstruir los mobjects (las escenas de manim no se pueden serializar con pickle), pero los datos puros costosos se pueden preparar una vez: colóquelos en un `@classmethod prepare()` y léalos con `prepared()`. El proceso padre los calcula una vez y cada worker carga el pickle.
+
+Para no pasar `jobs=` en cada llamada, define la variable de entorno: `export RTM_JOBS=auto` (o `RTM_JOBS=4`), y todos los `fast_record_scene` de ese shell la seguirán. Un argumento explícito tiene prioridad, incluido `jobs=1` para forzar una sola pasada aunque la variable esté definida; un valor ilegible se ignora en lugar de hacer fallar el render.
+
+Una sola pasada usa un núcleo de Python más el codificador (~3 núcleos en una máquina de 16), así que **repartir es el único interruptor que usa más núcleos**. Medido en una escena de 1080 fotogramas: 14,0 s / 3,4 núcleos en una pasada, 8,9 s / 8,5 núcleos con `RTM_JOBS=auto`.
+
+> Un clip con `jobs=N` renderiza **los mismos fotogramas** que una sola pasada (`jobs=None`) —verificado fotograma a fotograma con 240 y 1080, incluidas escenas con updater—, pero los dos `.mp4` no son idénticos byte a byte: cada worker codifica su segmento y las piezas se unen con `-c copy`, así que cada segmento empieza en un IDR y x264 reconstruye esos fotogramas de forma ligeramente distinta. Para juzgar si coincide el *renderizador*, codifica sin pérdidas (`crf=0`, donde la reconstrucción es la entrada) y compara fotogramas; los comandos están en `tests/README.md`. Las escenas que dependen de los efectos de `finish()` de cada animación deberían seguir usando `jobs=None`.
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ Salida medida (en orden):
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | Parámetro | Tipo | Por defecto | Descripción |

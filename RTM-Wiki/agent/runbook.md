@@ -421,7 +421,7 @@ ffmpeg -v error -sseof -1 -i out/film.mp4 -frames:v 1 -y f_c.png
 
 Check `f_a/f_b/f_c` against the stills: 1920×1080, 60/1, duration within 0.1 s of the plan.
 
-- **`--jobs 4` must match `--jobs 1`.** Render one middle frame both ways and compare. A difference means state is not a function of `t` (see §6 of `filmcraft.md`).
+- **`--jobs 4` must match `--jobs 1`.** Render one middle frame both ways and compare. A difference means state is not a function of `t` (see §6 of `filmcraft.md`). Compare rendered frames, not the two `.mp4` files: the segments are encoded separately and joined with `-c copy`, so the bytes differ even when every frame is identical (use `crf=0` for a frame-level diff — `tests/README.md`).
 
 ---
 
@@ -491,7 +491,7 @@ Observed in real agent submissions, in order of frequency:
 - [ ] reveals 1.0–2.0 s; hold ≥ 0.8 s after each; camera eased, zoom ≤ 15 % per move, ≤ 40 % total.
 - [ ] stills at 5+ times reviewed; contact sheet if available.
 - [ ] look (gate 1) and motion (gate 2) approved by the person **before** recording.
-- [ ] `--jobs 1` and `--jobs 4` agree on a middle frame.
+- [ ] `--jobs 1` and `--jobs 4` agree on a middle frame (lossless, not the encoded bytes).
 - [ ] `MeshBatch` under `MAX_QUADS` if used; no `set_opacity`-filled outlines.
 - [ ] commits authored **and** committed by the person's git identity (§12.5).
 - [ ] encoded MP4: 1920×1080, 60 fps, planned duration; first/middle/last frames checked.

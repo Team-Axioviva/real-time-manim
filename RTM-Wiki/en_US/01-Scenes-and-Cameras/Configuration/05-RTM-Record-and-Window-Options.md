@@ -25,14 +25,18 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | when `False`, a target file that already exists raises `FileExistsError` |
 | `cleanup` | `bool` | `True` | remove this run's transient output after recording; shared `media/Tex` / `media/texts` caches survive. `False` keeps this run's transient output too |
 | `verbose` | `bool` | `True` | whether to print the progress line for each window |
-| `jobs` | `int \| "auto" \| None` | `None` | worker processes, see "Parallel recording" below |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` changes the default) | worker processes, see "Parallel recording" below |
 | `encoder` / `crf` / `preset` / `bitrate` / `threads` / `vaapi_device` | — | see "Encoder options" | codec and quality/rate; default x264 `-crf 18 -preset fast` |
 
 **Returns**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files` is the output that really exists on disk (empty when `count_only`).
 
 **Parallel records** (`jobs=N`) run the scene in several processes. Every worker still has to rebuild the mobjects (manim scenes are not picklable), but expensive pure data can be prepared once: put it in a `@classmethod prepare()` and read it with `prepared()`. The parent computes it once and each worker loads the pickle.
 
-> A `jobs=N` clip is **not frame-identical** to a single pass (`jobs=None`): the frame count and segment boundaries are exact, but a few frames land on a slightly different animation time (2 of 144 on the probe scene, by a few levels; issue #126). Use `jobs=None` when comparing frame by frame against a single-pass render, or when the scene relies on each animation's `finish()` side effects.
+To avoid passing `jobs=` on every call, set the environment variable: `export RTM_JOBS=auto` (or `RTM_JOBS=4`), and every `fast_record_scene` in that shell follows it. An explicit argument wins, including `jobs=1` to force one pass while the variable is set; an unparseable value is ignored rather than failing the render.
+
+A single pass uses one Python core plus the encoder (~3 cores on a 16-core machine), so **the split is the only switch that uses more cores**. Measured on a 1080-frame scene: 14.0 s / 3.4 cores in one pass, 8.9 s / 8.5 cores with `RTM_JOBS=auto`.
+
+> A `jobs=N` clip renders **the same frames** as a single pass (`jobs=None`) -- verified frame for frame at 240 and 1080 frames, updater scenes included -- but the two `.mp4` files are not byte-identical: every worker encodes its own segment and the pieces are joined with `-c copy`, so each segment starts on an IDR and x264 reconstructs those frames slightly differently. To judge whether the *renderer* agrees, encode losslessly (`crf=0`, where the reconstruction is the input) and compare frames; `tests/README.md` has the exact commands. Scenes that rely on each animation's `finish()` side effects should still use `jobs=None`.
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare

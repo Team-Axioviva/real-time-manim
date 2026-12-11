@@ -9,7 +9,9 @@ RTMには`manim`コマンドラインはなく、manimの`config`も読み取り
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | 引数 | 型 | 既定値 | 説明 |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | `False`の場合、対象ファイルが既に存在すると`FileExistsError`を送出 |
 | `cleanup` | `bool` | `True` | 録画後にこの実行の一時出力を削除する。共有の`media/Tex` / `media/texts`キャッシュは残る。`False`にするとこの実行の一時出力も保持する |
 | `verbose` | `bool` | `True` | 各ウィンドウの進捗行を表示するかどうか |
+| `jobs` | `int \| "auto" \| None` | `None`（`RTM_JOBS` で既定値を変更可） | 並列録画のワーカープロセス数（下の「並列録画」参照） |
 
 **戻り値**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`。`files`は実際にディスク上に存在する出力（`count_only`のときは空）。
 
 **並列録画**（`jobs=N`）はシーンを複数プロセスで実行します。各ワーカーは依然としてモブジェクトを再構築する必要があります（manimシーンはpickle化できません）が、高価な純データは一度だけ準備できます：`@classmethod prepare()`に置き、`prepared()`で読み取ります。親がそれを一度計算し、各ワーカーがpickleをロードします。
+
+毎回 `jobs=` を渡さずに済ませるには、環境変数を設定します：`export RTM_JOBS=auto`（または `RTM_JOBS=4`）。以降そのシェル内の `fast_record_scene` はすべてこれに従います。明示的な引数が優先され、変数が設定されていても `jobs=1` で単一パスを強制できます。解釈できない値は無視され、レンダリングは失敗しません。
+
+単一パスは Python 1 コア＋エンコーダ（16 コア機で約 3 コア）しか使わないため、**マルチコアを使えるのは並列化だけ**です。1080 フレームのシーンで実測：単一パス 14.0 s / 3.4 コア、`RTM_JOBS=auto` で 8.9 s / 8.5 コア。
+
+> `jobs=N` が描画する**フレーム**は単一パス（`jobs=None`）と一致します（240・1080 フレーム、updater 付きのシーンで検証済み）。ただし 2 つの `.mp4` はバイト単位では一致しません。各ワーカーが自分のセグメントを個別にエンコードし、`-c copy` で連結するため、各セグメントは IDR から始まり、x264 の再構成がわずかに異なります。レンダラーが一致しているか判断するには、可逆エンコード（`crf=0`、再構成が入力そのもの）で比較してください（コマンドは `tests/README.md`）。各アニメーションの `finish()` 副作用に依存するシーンは引き続き `jobs=None` を推奨します。
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ if __name__ == "__main__" and "probes" in sys.argv[1:]:
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | 引数 | 型 | 既定値 | 説明 |

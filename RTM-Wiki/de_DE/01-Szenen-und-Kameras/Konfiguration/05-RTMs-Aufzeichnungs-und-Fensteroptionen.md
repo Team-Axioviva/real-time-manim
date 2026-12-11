@@ -9,7 +9,9 @@ RTM hat keine `manim`-Kommandozeile und liest manims `config` nicht: **Die Aufze
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | Parameter | Typ | Standardwert | Beschreibung |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | bei `False` löst eine bereits vorhandene Zieldatei einen `FileExistsError` aus |
 | `cleanup` | `bool` | `True` | entfernt die temporäre Ausgabe dieses Laufs nach der Aufzeichnung; gemeinsame Caches unter `media/Tex` / `media/texts` bleiben erhalten. `False` behält auch die temporäre Ausgabe dieses Laufs |
 | `verbose` | `bool` | `True` | ob die Fortschrittszeile für jedes Fenster ausgegeben wird |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` ändert den Standard) | Worker-Prozesse, siehe „Parallele Aufzeichnungen“ |
 
 **Rückgabe**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files` ist die Ausgabe, die tatsächlich auf dem Datenträger existiert (leer bei `count_only`).
 
 **Parallele Aufzeichnungen** (`jobs=N`) führen die Szene in mehreren Prozessen aus. Jeder Worker muss die Mobjects weiterhin neu aufbauen (manim-Szenen sind nicht pickelbar), aber teure reine Daten können einmal vorbereitet werden: in eine `@classmethod prepare()` legen und mit `prepared()` lesen. Der Parent berechnet sie einmal, und jeder Worker lädt das Pickle.
+
+Um `jobs=` nicht bei jedem Aufruf zu setzen, die Umgebungsvariable setzen: `export RTM_JOBS=auto` (oder `RTM_JOBS=4`); dann folgt jeder `fast_record_scene` in dieser Shell. Ein explizites Argument hat Vorrang, auch `jobs=1`, um bei gesetzter Variable einen einzelnen Durchlauf zu erzwingen; ein unlesbarer Wert wird ignoriert statt den Render abzubrechen.
+
+Ein einzelner Durchlauf nutzt einen Python-Kern plus den Encoder (~3 Kerne auf einem 16-Kern-Rechner), also ist **die Aufteilung der einzige Schalter, der mehr Kerne nutzt**. Gemessen an einer Szene mit 1080 Frames: 14,0 s / 3,4 Kerne in einem Durchlauf, 8,9 s / 8,5 Kerne mit `RTM_JOBS=auto`.
+
+> Ein `jobs=N`-Clip rendert **dieselben Frames** wie ein einzelner Durchlauf (`jobs=None`) — Bild für Bild bei 240 und 1080 geprüft, Updater-Szenen eingeschlossen —, aber die beiden `.mp4` sind nicht byte-identisch: jeder Worker kodiert sein Segment, die Teile werden mit `-c copy` verbunden, also beginnt jedes Segment mit einem IDR und x264 rekonstruiert diese Frames etwas anders. Ob der *Renderer* übereinstimmt, prüft man verlustfrei (`crf=0`, dort ist die Rekonstruktion die Eingabe) und vergleicht Frames; die Befehle stehen in `tests/README.md`. Szenen, die auf `finish()`-Nebenwirkungen einzelner Animationen angewiesen sind, sollten weiterhin `jobs=None` nutzen.
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ Gemessene Ausgabe (in Reihenfolge):
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | Parameter | Typ | Standardwert | Beschreibung |

@@ -9,7 +9,9 @@ RTM में कोई `manim` कमांड लाइन नहीं है
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | पैरामीटर | प्रकार | डिफ़ॉल्ट | विवरण |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | जब `False` हो, तो पहले से मौजूद लक्ष्य फ़ाइल `FileExistsError` उठाती है |
 | `cleanup` | `bool` | `True` | रिकॉर्डिंग के बाद इस रन का अस्थायी आउटपुट हटाएँ; साझा `media/Tex` / `media/texts` कैश बने रहते हैं। `False` इस रन का अस्थायी आउटपुट भी रखता है |
 | `verbose` | `bool` | `True` | प्रत्येक विंडो के लिए प्रगति पंक्ति प्रिंट करनी है या नहीं |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` डिफ़ॉल्ट बदल सकता है) | समानांतर रिकॉर्डिंग के worker प्रोसेस, नीचे "समानांतर रिकॉर्ड" देखें |
 
 **रिटर्न**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files` वह आउटपुट है जो वास्तव में डिस्क पर मौजूद है (`count_only` होने पर खाली)।
 
 **समानांतर रिकॉर्ड** (`jobs=N`) दृश्य को कई प्रोसेस में चलाते हैं। हर वर्कर को अभी भी mobject फिर से बनाने पड़ते हैं (manim दृश्य पिकल नहीं किए जा सकते), लेकिन महँगा शुद्ध डेटा एक बार तैयार किया जा सकता है: इसे `@classmethod prepare()` में रखें और `prepared()` से पढ़ें। पैरेंट इसे एक बार गणना करता है और हर वर्कर पिकल लोड करता है।
+
+हर कॉल में `jobs=` देने से बचने के लिए एनवायरनमेंट वेरिएबल सेट करें: `export RTM_JOBS=auto` (या `RTM_JOBS=4`). उसके बाद उस शेल में हर `fast_record_scene` इसी का पालन करेगा। स्पष्ट आर्ग्युमेंट प्राथमिकता रखता है, और वेरिएबल सेट होने पर भी `jobs=1` सिंगल पास को बाध्य करता है। समझ न आने वाला मान अनदेखा किया जाता है, रेंडर विफल नहीं होता।
+
+सिंगल पास एक Python कोर और एनकोडर (16-कोर मशीन पर लगभग 3 कोर) ही उपयोग करता है, इसलिए **कई कोर इस्तेमाल करने का एकमात्र स्विच समानांतर रिकॉर्डिंग है**। 1080-फ्रेम सीन पर मापा गया: सिंगल पास 14.0 s / 3.4 कोर, `RTM_JOBS=auto` 8.9 s / 8.5 कोर।
+
+> `jobs=N` जो **फ्रेम** रेंडर करता है वे सिंगल पास (`jobs=None`) से मेल खाते हैं (240 और 1080 फ्रेम, updater वाले सीन सहित सत्यापित), लेकिन दोनों `.mp4` फ़ाइलें बाइट-दर-बाइट समान नहीं होतीं: हर worker अपना सेगमेंट अलग एनकोड करता है और टुकड़े `-c copy` से जोड़े जाते हैं, इसलिए हर सेगमेंट IDR से शुरू होता है और x264 का पुनर्निर्माण थोड़ा अलग होता है। रेंडरर की समानता जाँचने के लिए लॉसलेस एनकोड (`crf=0`, जहाँ पुनर्निर्माण इनपुट ही है) से तुलना करें; कमांड `tests/README.md` में हैं। जिन सीन में हर एनिमेशन के `finish()` साइड इफ़ेक्ट पर निर्भरता है, वहाँ `jobs=None` ही रखें।
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ if __name__ == "__main__" and "probes" in sys.argv[1:]:
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | पैरामीटर | प्रकार | डिफ़ॉल्ट | विवरण |

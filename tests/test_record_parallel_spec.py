@@ -19,6 +19,7 @@ from real_time_manim.record import (  # noqa: E402
     _AUTO_MIN_FRAMES,
     _NotParallelizable,
     _has_main_guard,
+    _jobs_from_env,
     _parallel_plan,
     _planned_jobs,
     _scene_token,
@@ -126,6 +127,30 @@ def test_the_default_never_probes_and_never_splits():
     for jobs in (None, 1):
         assert _parallel_plan(ModuleLevelScene, jobs, 60, True, False, None,
                               False) is None
+
+
+def test_rtm_jobs_sets_the_default_without_touching_a_call(monkeypatch):
+    """``export RTM_JOBS=auto`` turns the split on for a whole shell.
+
+    The split is otherwise opt-in per call, so a user who wants every record to
+    use the idle cores had to edit every script.
+    """
+    monkeypatch.delenv("RTM_JOBS", raising=False)
+    assert _jobs_from_env(None) is None
+    monkeypatch.setenv("RTM_JOBS", "auto")
+    assert _jobs_from_env(None) == "auto"
+    assert _jobs_from_env("AUTO") == "AUTO"          # explicit argument kept
+    monkeypatch.setenv("RTM_JOBS", "AUTO")
+    assert _jobs_from_env(None) == "auto"            # env is normalised
+    monkeypatch.setenv("RTM_JOBS", "6")
+    assert _jobs_from_env(None) == 6
+    # An explicit argument always wins -- including the single pass.
+    assert _jobs_from_env(1) == 1
+    assert _jobs_from_env("auto") == "auto"
+    monkeypatch.setenv("RTM_JOBS", "nonsense")
+    assert _jobs_from_env(None) is None
+    monkeypatch.setenv("RTM_JOBS", "0")
+    assert _jobs_from_env(None) == 1
 
 
 def test_probe_modes_are_out_of_scope_for_the_single_pass_knobs():

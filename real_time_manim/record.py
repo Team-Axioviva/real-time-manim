@@ -212,6 +212,28 @@ class _NotParallelizable(RuntimeError):
     """The scene cannot be handed to worker processes: record it in one pass."""
 
 
+def _jobs_from_env(jobs):
+    """``RTM_JOBS`` as the default for :func:`fast_record_scene`'s ``jobs``.
+
+    The split is opt-in per call, which means every script has to ask for it.
+    ``export RTM_JOBS=auto`` (or a worker count) turns it on for a whole shell
+    without touching the scene, the same way ``RTM_VIDEO_ENCODER`` picks the
+    codec.  An explicit argument always wins, including ``jobs=1`` to force the
+    single pass while the variable is set.
+    """
+    if jobs is not None:
+        return jobs
+    raw = os.environ.get("RTM_JOBS", "").strip()
+    if not raw:
+        return None
+    if raw.lower() == "auto":
+        return "auto"          # normalised: _parallel_plan compares exactly
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return None
+
+
 def _planned_jobs(jobs) -> int:
     """How many worker processes to use for a pipe-mode fast record.
 
@@ -226,13 +248,20 @@ def _planned_jobs(jobs) -> int:
 
 # ``jobs="auto"`` splits only from this many frames on.  Every worker pays its
 # own interpreter + Vulkan device + construct() startup (~0.5-1 s each,
-# measured) while the frame cost only divides by the worker count, so a naive
-# model crosses over at roughly 245 frames of 1080p60 (4 s of video) on this
-# 16-core machine.  Measured end to end the crossing moves around a lot with
-# machine state -- splitting a 15 s scene has been as good as 2x and as bad as
-# nothing -- so the threshold is deliberately conservative: below it one pass is
-# faster *and* starts sooner, and above it splitting at least cannot lose.
-_AUTO_MIN_FRAMES = 240
+# measured) while the frame cost only divides by the worker count, and on one
+# GPU the workers also contend for the same readback bandwidth: 4 of them
+# measured ~4x slower per frame than a single pass, i.e. the GPU work is shared
+# rather than multiplied.  The split therefore only pays when the clip is long
+# against that fixed cost.  Measured on a 16-core laptop, best of 3:
+#
+#   * 4 s clip, 120 squares:  single 3.06 s -> jobs=4 3.88 s   (-27 %)
+#   * 4 s clip, 800 circles:  single 4.88 s -> jobs=4 4.39 s   (+11 %)
+#   * 18 s clip, 40 shapes:   single 14.3 s -> jobs=4 11.7 s   (+22 %)
+#
+# A 4 s clip is a coin flip, and its loss is bigger than its win, so the
+# threshold sits at 8 s: below it one pass is faster *and* starts sooner, above
+# it splitting at least cannot lose.
+_AUTO_MIN_FRAMES = 480
 
 
 def _has_main_guard(path: str) -> bool:
@@ -1015,7 +1044,10 @@ def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
         int asks for that many workers, splitting when the scene allows it (the
         frame count and the single-window requirement are checked once, then the
         range is divided and the segments concatenated losslessly).  ``1`` is
-        the classic single pass.  Splitting needs a Scene *class* importable in
+        the classic single pass.  ``RTM_JOBS`` (``auto`` or a number) sets the
+        default for the whole shell without touching the scene; an explicit
+        argument -- including ``jobs=1`` -- always wins.  Splitting needs a
+        Scene *class* importable in
         another process, so instances, lambdas and classes defined inside a
         function (or a script with no ``if __name__ == "__main__"`` guard)
         always fall back to one pass.  Workers still reconstruct the scene;
@@ -1039,6 +1071,7 @@ def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
     dict with ``out_path``, ``windows`` and ``files`` (see :func:`record_scene`).
     """
     from real_time_manim.window.recording import resolve_encoder
+    jobs = _jobs_from_env(jobs)
     settings = None
     if not count_only:
         _t0 = time.perf_counter()

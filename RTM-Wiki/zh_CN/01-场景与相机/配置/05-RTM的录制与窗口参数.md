@@ -25,14 +25,18 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | `False` 时目标文件已存在就抛 `FileExistsError` |
 | `cleanup` | `bool` | `True` | 录完删本次运行的临时输出；共享的 `media/Tex` / `media/texts` 缓存保留。`False` 连本次临时输出也保留 |
 | `verbose` | `bool` | `True` | 打不打每个窗口的进度行 |
-| `jobs` | `int \| "auto" \| None` | `None` | 并行的 worker 进程数，见下面的「并行录制」 |
+| `jobs` | `int \| "auto" \| None` | `None`（`RTM_JOBS` 可改默认） | 并行的 worker 进程数，见下面的「并行录制」 |
 | `encoder` / `crf` / `preset` / `bitrate` / `threads` / `vaapi_device` | — | 见「编码器参数」 | 编码器与质量/码率；默认 x264 `-crf 18 -preset fast` |
 
 **返回**：`dict` —— `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`，`files` 是磁盘上真实存在的输出（`count_only` 时为空）。
 
 **并行录制**（`jobs=N`）会把场景分到多个进程。每个 worker 仍然要重建 mobject（manim 场景不能 pickle），但昂贵的纯数据可以只准备一次：放到 `@classmethod prepare()` 里，用 `prepared()` 读取。父进程算一次，各 worker 直接加载 pickle。
 
-> `jobs=N` 的成片和单进程（`jobs=None`）**不是逐帧一致**：帧数和分段边界是精确的，但个别帧会落在略有差异的动画时刻（探针场景 144 帧里有 2 帧不同，差几个色阶；见 issue #126）。要和某次单进程渲染做逐帧对比，或依赖每个动画的 `finish()` 副作用时，用 `jobs=None`。
+不想每次调用都写 `jobs=`，可以设环境变量：`export RTM_JOBS=auto`（或 `RTM_JOBS=4`），之后这个 shell 里的每次 `fast_record_scene` 都按它来。显式参数优先，包括用 `jobs=1` 在变量开着时强制单进程；写错的值会被忽略，不会让渲染失败。
+
+单进程录制只用一个 Python 核加编码器（16 核机器上约 3 核），**并行是唯一能吃多核的开关**。实测 1080 帧场景：单进程 14.0 s / 3.4 核，`RTM_JOBS=auto` 8.9 s / 8.5 核。
+
+> `jobs=N` 渲染出的**帧**和单进程（`jobs=None`）逐帧一致（240 帧和 1080 帧、带 updater 的场景都验过），但两个 `.mp4` 文件不是逐字节相同：每个 worker 各自编码自己的片段，再用 `-c copy` 拼接，每段都从 IDR 开始，x264 对这些帧的重建会略有差异。要判断「渲染器是否一致」，用无损编码（`crf=0`，此时重建就是输入）再比帧；具体命令见 `tests/README.md`。依赖每个动画 `finish()` 副作用的场景仍然建议用 `jobs=None`。
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare

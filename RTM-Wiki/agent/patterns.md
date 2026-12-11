@@ -55,7 +55,7 @@ if __name__ == "__main__":
     fast_record_scene(OfflineDemo, "out.mp4", jobs="auto")
 ```
 
-notes: `fast_record_scene` = hidden window, Vulkan framebuffer readback → ffmpeg (fastest); `record_scene` = visible window + background capture thread. Default `out_path` is `~/Downloads/output.mp4`. `jobs="auto"` splits long (≥ 240 frame) importable single-window scenes across processes; instances/lambdas fall back to one pass. `ffmpeg` must be on `PATH`. `win.close()` is still required — the installed `_AutoRecord` finishes the encoder before it. Multi-window scenes get `_partN`.
+notes: `fast_record_scene` = hidden window, Vulkan framebuffer readback → ffmpeg (fastest); `record_scene` = visible window + background capture thread. Default `out_path` is `~/Downloads/output.mp4`. `jobs="auto"` (or `RTM_JOBS=auto` for a whole shell) splits long (≥ 240 frame) importable single-window scenes across processes; instances/lambdas fall back to one pass. `ffmpeg` must be on `PATH`. `win.close()` is still required — the installed `_AutoRecord` finishes the encoder before it. Multi-window scenes get `_partN`.
 
 ## title + body + outro (sections)
 

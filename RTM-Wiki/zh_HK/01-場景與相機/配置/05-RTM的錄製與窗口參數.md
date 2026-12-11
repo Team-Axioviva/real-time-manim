@@ -9,7 +9,9 @@ RTM 沒有 `manim` 命令行、也不讀 `manim` 的 `config`：**錄製**由 `r
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | 參數 | 類型 | 默認值 | 説明 |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | `False` 時目標文件已存在就拋 `FileExistsError` |
 | `cleanup` | `bool` | `True` | 錄完刪本次運行的臨時輸出；共享的 `media/Tex` / `media/texts` 緩存保留。`False` 連本次臨時輸出也保留 |
 | `verbose` | `bool` | `True` | 打不打每個窗口的進度行 |
+| `jobs` | `int \| "auto" \| None` | `None`（`RTM_JOBS` 可改預設） | 並行的 worker 進程數，見下面的「並行錄製」 |
 
 **返回**：`dict` —— `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`，`files` 是磁盤上真實存在的輸出（`count_only` 時為空）。
 
 **並行錄製**（`jobs=N`）會把場景分到多個進程。每個 worker 仍然要重建 mobject（manim 場景不能 pickle），但昂貴的純數據可以只准備一次：放到 `@classmethod prepare()` 裏，用 `prepared()` 讀取。父進程算一次，各 worker 直接加載 pickle。
+
+不想每次調用都寫 `jobs=`，可以設環境變數：`export RTM_JOBS=auto`（或 `RTM_JOBS=4`），之後這個 shell 裏的每次 `fast_record_scene` 都按它來。顯式參數優先，包括用 `jobs=1` 在變數開着時強制單進程；寫錯的值會被忽略，不會讓渲染失敗。
+
+單進程錄製只用一個 Python 核加編碼器（16 核機器上約 3 核），**並行是唯一能吃多核的開關**。實測 1080 幀場景：單進程 14.0 s / 3.4 核，`RTM_JOBS=auto` 8.9 s / 8.5 核。
+
+> `jobs=N` 渲染出的**幀**和單進程（`jobs=None`）逐幀一致（240 幀和 1080 幀、帶 updater 的場景都驗過），但兩個 `.mp4` 文件不是逐字節相同：每個 worker 各自編碼自己的片段，再用 `-c copy` 拼接，每段都從 IDR 開始，x264 對這些幀的重建會略有差異。要判斷「渲染器是否一致」，用無損編碼（`crf=0`，此時重建就是輸入）再比幀；具體命令見 `tests/README.md`。依賴每個動畫 `finish()` 副作用的場景仍然建議用 `jobs=None`。
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ if __name__ == "__main__" and "probes" in sys.argv[1:]:
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | 參數 | 類型 | 默認值 | 説明 |

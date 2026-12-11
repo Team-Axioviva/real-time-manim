@@ -9,7 +9,9 @@ RTM에는 `manim` 명령줄이 없고 manim의 `config`를 읽지 않아요: **�
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | 매개변수 | 타입 | 기본값 | 설명 |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | `False`이면 대상 파일이 이미 존재할 때 `FileExistsError`를 발생시켜요 |
 | `cleanup` | `bool` | `True` | 녹화 후 이번 실행의 임시 출력물을 제거해요. 공유 `media/Tex` / `media/texts` 캐시는 남아요. `False`이면 이번 실행의 임시 출력물도 유지해요 |
 | `verbose` | `bool` | `True` | 창마다 진행 줄을 출력할지 여부 |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS`로 기본값 변경) | 병렬 녹화 워커 프로세스 수, 아래 "병렬 녹화" 참고 |
 
 **반환**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files`는 디스크에 실제로 존재하는 출력물이에요(`count_only`일 때는 비어 있음).
 
 **병렬 녹화**(`jobs=N`)는 씬을 여러 프로세스에서 실행해요. 각 워커는 여전히 mobject를 다시 만들어야 하지만(manim 씬은 피클할 수 없음), 비용이 큰 순수 데이터는 한 번만 준비할 수 있어요: `@classmethod prepare()`에 넣고 `prepared()`로 읽으면 돼요. 부모가 한 번 계산하고 각 워커가 피클을 로드해요.
+
+매번 `jobs=`를 넘기지 않으려면 환경 변수를 설정하세요: `export RTM_JOBS=auto`(또는 `RTM_JOBS=4`). 이후 그 셸의 모든 `fast_record_scene`이 이를 따릅니다. 명시적 인자가 우선하며, 변수가 설정돼 있어도 `jobs=1`로 단일 패스를 강제할 수 있습니다. 해석할 수 없는 값은 무시되고 렌더링은 실패하지 않습니다.
+
+단일 패스는 Python 코어 1개와 인코더(16코어 머신에서 약 3코어)만 사용하므로, **멀티코어를 쓰는 유일한 스위치는 병렬화**입니다. 1080프레임 씬 실측: 단일 패스 14.0 s / 3.4코어, `RTM_JOBS=auto` 8.9 s / 8.5코어.
+
+> `jobs=N`이 렌더링하는 **프레임**은 단일 패스(`jobs=None`)와 일치합니다(240·1080프레임, updater가 있는 씬까지 검증). 하지만 두 `.mp4` 파일은 바이트 단위로 같지 않습니다. 각 워커가 자기 세그먼트를 따로 인코딩하고 `-c copy`로 이어 붙이므로 세그먼트마다 IDR에서 시작하고 x264 재구성이 조금씩 달라집니다. 렌더러가 같은지 판단하려면 무손실 인코딩(`crf=0`, 재구성이 곧 입력)으로 비교하세요(명령은 `tests/README.md`). 각 애니메이션의 `finish()` 부수 효과에 의존하는 씬은 계속 `jobs=None`을 권장합니다.
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ if __name__ == "__main__" and "probes" in sys.argv[1:]:
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | 매개변수 | 타입 | 기본값 | 설명 |

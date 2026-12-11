@@ -9,7 +9,9 @@
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | Параметр | Тип | По умолчанию | Описание |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | при `False` уже существующий целевой файл вызывает `FileExistsError` |
 | `cleanup` | `bool` | `True` | удалять временные результаты этого запуска после записи; общие кеши `media/Tex` / `media/texts` сохраняются. `False` также сохраняет временные результаты этого запуска |
 | `verbose` | `bool` | `True` | печатать ли строку прогресса для каждого окна |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` меняет значение по умолчанию) | число worker-процессов, см. «Параллельные записи» |
 
 **Возвращает**: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files` — это выходные файлы, которые действительно существуют на диске (пусто при `count_only`).
 
 **Параллельные записи** (`jobs=N`) запускают сцену в нескольких процессах. Каждому работнику всё равно приходится заново создавать mobject'ы (сцены manim не сериализуются через pickle), но дорогостоящие чистые данные можно подготовить один раз: поместить их в `@classmethod prepare()` и прочитать через `prepared()`. Родительский процесс вычисляет их один раз, а каждый работник загружает pickle.
+
+Чтобы не передавать `jobs=` при каждом вызове, задайте переменную окружения: `export RTM_JOBS=auto` (или `RTM_JOBS=4`), и все `fast_record_scene` в этой оболочке будут ей следовать. Явный аргумент важнее, включая `jobs=1`, чтобы принудительно включить один проход при заданной переменной; неразбираемое значение игнорируется, а не роняет рендер.
+
+Один проход использует одно ядро Python плюс кодировщик (~3 ядра на 16-ядерной машине), поэтому **разделение — единственный переключатель, задействующий больше ядер**. Измерено на сцене из 1080 кадров: 14.0 с / 3.4 ядра за один проход, 8.9 с / 8.5 ядра с `RTM_JOBS=auto`.
+
+> Клип `jobs=N` рендерит **те же кадры**, что и один проход (`jobs=None`) — проверено покадрово на 240 и 1080 кадрах, включая сцены с updater, — но два файла `.mp4` не совпадают побайтно: каждый worker кодирует свой сегмент, а части склеиваются через `-c copy`, поэтому каждый сегмент начинается с IDR и x264 перестраивает эти кадры немного иначе. Чтобы проверить именно *рендерер*, кодируйте без потерь (`crf=0`, где реконструкция равна входу) и сравнивайте кадры; команды — в `tests/README.md`. Сцены, зависящие от побочных эффектов `finish()` отдельных анимаций, по-прежнему требуют `jobs=None`.
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ if __name__ == "__main__" and "probes" in sys.argv[1:]:
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | Параметр | Тип | По умолчанию | Описание |

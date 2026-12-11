@@ -9,7 +9,9 @@ RTM n’a pas de ligne de commande `manim` et ne lit pas le `config` de manim : 
 ```python
 def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
                       count_only=False, segment=None, overwrite=True,
-                      cleanup=True, verbose=True) -> dict:
+                      cleanup=True, verbose=True, jobs=None,
+                      encoder=None, crf=None, preset=None, bitrate=None,
+                      threads=None, vaapi_device=None) -> dict:
 ```
 
 | Paramètre | Type | Défaut | Description |
@@ -23,10 +25,17 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | si `False`, un fichier cible déjà existant lève `FileExistsError` |
 | `cleanup` | `bool` | `True` | supprimer la sortie transitoire de cette exécution après l’enregistrement ; les caches partagés `media/Tex` / `media/texts` sont conservés. `False` conserve aussi la sortie transitoire de cette exécution |
 | `verbose` | `bool` | `True` | indique s’il faut afficher la ligne de progression de chaque fenêtre |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` change la valeur par défaut) | processus worker, voir « Enregistrements parallèles » |
 
 **Retourne** : `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}` ; `files` est la sortie qui existe réellement sur le disque (vide lorsque `count_only`).
 
 **Enregistrements parallèles** (`jobs=N`) exécutent la scène dans plusieurs processus. Chaque worker doit encore reconstruire les mobjects (les scènes manim ne sont pas picklables), mais les données pures coûteuses peuvent être préparées une seule fois : placez-les dans un `@classmethod prepare()` et lisez-les avec `prepared()`. Le parent les calcule une fois et chaque worker charge le pickle.
+
+Pour éviter de passer `jobs=` à chaque appel, définissez la variable d'environnement : `export RTM_JOBS=auto` (ou `RTM_JOBS=4`), et tous les `fast_record_scene` de ce shell la suivent. Un argument explicite l'emporte, y compris `jobs=1` pour forcer une passe unique même si la variable est définie ; une valeur illisible est ignorée au lieu de faire échouer le rendu.
+
+Une passe unique n'utilise qu'un cœur Python plus l'encodeur (~3 cœurs sur une machine à 16 cœurs), donc **le découpage est le seul levier qui utilise plus de cœurs**. Mesuré sur une scène de 1080 images : 14,0 s / 3,4 cœurs en une passe, 8,9 s / 8,5 cœurs avec `RTM_JOBS=auto`.
+
+> Un clip `jobs=N` rend **les mêmes images** qu'une passe unique (`jobs=None`) — vérifié image par image sur 240 et 1080, scènes à updater comprises —, mais les deux `.mp4` ne sont pas identiques octet pour octet : chaque worker encode son segment et les morceaux sont assemblés avec `-c copy`, donc chaque segment démarre sur un IDR et x264 reconstruit ces images un peu différemment. Pour juger si le *moteur de rendu* est d'accord, encodez sans perte (`crf=0`, où la reconstruction est l'entrée) et comparez les images ; les commandes sont dans `tests/README.md`. Les scènes qui dépendent des effets de `finish()` de chaque animation doivent rester en `jobs=None`.
 
 ```python
 from real_time_manim import Scene, prepared, shared_prepare
@@ -214,7 +223,9 @@ Sortie mesurée (dans l’ordre) :
 
 ```python
 def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
-                 cleanup=True, verbose=True) -> dict:
+                 cleanup=True, verbose=True, encoder=None, crf=None,
+                 preset=None, bitrate=None, threads=None,
+                 vaapi_device=None) -> dict:
 ```
 
 | Paramètre | Type | Défaut | Description |

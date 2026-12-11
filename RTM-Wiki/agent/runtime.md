@@ -390,16 +390,19 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True, count_only=F
 | `overwrite` | `bool` | `True` | `False` refuses to overwrite an existing target (n/a for `count_only`) |
 | `cleanup` | `bool` | `True` | remove this run's transient output dirs (videos/images/partials/sections/logs); `media/Tex` + `media/texts` caches survive |
 | `verbose` | `bool` | `True` | print per-window progress lines |
-| `jobs` | `int \| "auto" \| None` | `None` | worker processes for frame-parallel recording |
+| `jobs` | `int \| "auto" \| None` | `None` (`RTM_JOBS` overrides) | worker processes for frame-parallel recording |
 
 - `notes`:
   - Offline, fastest route: Vulkan framebuffer readback → ffmpeg; maps to `enable_fast_record` / internal `_finish_fast_record`.
   - `jobs=None` — single pass, no probe (default).
-  - `jobs="auto"` — probe once, split only if a win: importable single-window Scene with ≥ `_AUTO_MIN_FRAMES = 240` frames (4 s @60fps), split across `min(4, cpus-1)`.
+  - `jobs="auto"` — probe once, split only if a win: importable single-window Scene with ≥ `_AUTO_MIN_FRAMES = 480` frames (8 s @60fps), split across `min(4, cpus-1)`.
   - `jobs=N` — that many workers; still probes frame count / window count and falls back to single pass otherwise.
+  - `RTM_JOBS=auto` (or a number) sets that default for the whole shell, the way `RTM_VIDEO_ENCODER` picks the codec. An explicit argument wins, including `jobs=1` to force one pass while the variable is set; an unparseable value is ignored.
+  - A split is the only way RTM uses more than one core: a single pass is one Python core plus the encoder, so 16-core boxes sit at ~3 cores. Measured on a 1080-frame scene: 14.0 s / 3.4 cores in one pass vs 8.9 s / 8.5 cores with `RTM_JOBS=auto`.
   - Splitting requires a `Scene` **class** importable in another process; instances, lambdas, function-local classes, or a script without `if __name__ == "__main__":` fall back to one pass. Multi-window, `count_only`, `segment`, `hidden=False` never parallelise.
   - Parallel workers use the `Timeline.render_at` path and do **not** run per-animation finish hooks (`finish()` / `clean_up_from_scene()`); scenes relying on those need `jobs=None`.
-  - A split record is **not frame-identical** to `jobs=None`: workers sample `timeline.frame_times` (`start + k/fps` per play) while the single pass samples the global `k/fps` grid, so a few frames inside one play can land on a slightly different animation time (2 of 144 on the probe scene, a few levels; issue #126). Frame count and segment boundaries are exact.
+  - A split record renders **the same frames** as `jobs=None` (verified frame-for-frame at 240 and 1080 frames, updater scenes included), but the two `.mp4` files are not byte-identical: each worker encodes its own segment and the pieces are joined with `-c copy`, so every segment starts on an IDR and x264 reconstructs those frames slightly differently. Compare with a lossless encode (`crf=0`, where the reconstruction *is* the input) before concluding the renderer differs — `tests/README.md` has the recipe.
+  - A worker used to evaluate every frame before its window (with `render_at(draw=False)`). When the timeline is a pure function of time — no mobject updater, no stateful animation — it now jumps straight to the window instead (`Timeline.can_fast_forward` / `fast_forward_to`), which is where most of the split's speedup comes from on animation-driven scenes.
   - Every worker still constructs the scene (mobjects/animations are not picklable).  Put expensive, pure setup in a `@classmethod prepare()` and read it with `prepared()`; the parent runs it once and workers load the pickle.  `shared_prepare(key, builder)` gives the same one-compute guarantee for a function and also works outside the record helpers.
     ```python
     from real_time_manim import Scene, prepared, shared_prepare
@@ -667,13 +670,14 @@ def export_srt(path, entries=None, windows=None, verbose=False)
 | `RTM_WAIT_ICON` | bundled `wait.ico` | override the popup icon (`.ico` path) |
 | `RTM_POST` | unset | `1` (or `aces`/`reinhard`) enables the native bloom + tonemap pass in every window |
 | `RTM_POST_BLOOM` / `_THRESHOLD` / `_KNEE` / `_EXPOSURE` / `_RADIUS` / `_TONEMAP` | `0.6` / `0.82` / `0.12` / `1.0` / `1.6` / `none` | per-value overrides for `RTM_POST` |
-| `RTM_DIAGNOSTICS` | unset | `1` prints one line per play: frame count, wall time, static layer, largest mesh batch, texture uploads, post state |
+| `RTM_DIAGNOSTICS` | unset | `1` prints one line per play: frame count, wall time, render/write split, static layer, largest mesh batch, texture uploads, post state |
+| `RTM_JOBS` | unset | `auto` or a worker count: the default for `fast_record_scene(jobs=...)`. An explicit argument wins |
 
 `RTM_DIAGNOSTICS=1` sample:
 
 ```text
-[rtm] play 3: 60f 0.42s | static=on mesh=0v tex_uploads=0
-[rtm] play 4: 120f 1.10s | static=off mesh=228000v tex_uploads=12
+[rtm] play 1: 240f 4.04s | render=15.3ms write=1.5ms static=off mesh=0v tex_uploads=0 post=off
+[rtm] play 2: 120f 1.10s | render=9.2ms write=1.4ms static=off mesh=228000v tex_uploads=12 post=off
 ```
 
 - `see`: ../zh_CN/00-快速开始/03-实时窗口-MLWindow.md

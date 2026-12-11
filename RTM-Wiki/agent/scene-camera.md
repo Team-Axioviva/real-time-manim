@@ -1125,7 +1125,7 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | `overwrite` | `bool` | `True` | `False` → `FileExistsError` if target exists. |
 | `cleanup` | `bool` | `True` | delete manim's `media/` after recording; `False` keeps it. |
 | `verbose` | `bool` | `True` | print per-window progress lines. |
-| `jobs` | `int \| str \| None` | `None` | worker processes for pipe mode (source-only; not in wiki). `None` = single pass; `"auto"` probes then splits if worthwhile; int = that many workers. Splitting needs an importable Scene class; ignored for `count_only`/`segment`/`hidden=False`. |
+| `jobs` | `int \| str \| None` | `None` | worker processes for pipe mode (source-only; not in wiki). `None` = single pass; `"auto"` probes then splits if worthwhile; int = that many workers. Splitting needs an importable Scene class; ignored for `count_only`/`segment`/`hidden=False`. `RTM_JOBS=auto` (or a number) sets the default for a shell. |
 
 - `ret`: `dict` — `{"out_path": ..., "windows": [...], "files": [...], "with_audio": [...]}`; `files` = real on-disk outputs (`count_only` → empty).
 - `errs`: `FileExistsError: "target already exists: ... (pass overwrite=True to replace it)"` — pass `overwrite=True` or remove the file.
