@@ -279,21 +279,18 @@ class PaintMixin:
             return
         self._glyph_run = []
 
-    def _glyph_run_add(self, arr, n, sri, sgi, sbi, stroke_w,
-                       fri, fgi, fbi, fill_opacity, progress, alpha):
+    def _glyph_run_add(self, arr, n, stroke_w, fill_rows, stroke_rows, alpha):
         """Collect one glyph; False means "emit it now instead"."""
         run = self.__dict__.get("_glyph_run")
         if run is None or len(run) >= self._GLYPH_RUN_MAX:
             return False
         if isinstance(self.dll, _ReplayDLL):
-            # A static root records its native calls once and replays them.
-            # The recorded arguments keep the arrays themselves (they are
-            # snapshotted), but a batched call only carries POINTERS to the
-            # per-glyph buffers, which die with the frame -- replaying it would
-            # read freed memory.  Record the plain per-glyph calls instead.
+            # A static root records its native calls once and replays them, and
+            # the recorded arguments keep the arrays themselves -- but a batched
+            # call only carries POINTERS to the per-glyph buffers, which die
+            # with the frame.  Record the plain per-glyph calls instead.
             return False
-        run.append((arr, n, sri, sgi, sbi, stroke_w,
-                    fri, fgi, fbi, fill_opacity, progress, alpha))
+        run.append((arr, n, stroke_w, fill_rows, stroke_rows, alpha))
         return True
 
     def _glyph_run_end(self):
@@ -301,39 +298,26 @@ class PaintMixin:
         run = self.__dict__.pop("_glyph_run", None)
         if not run:
             return
-        if len(run) == 1:
-            # One glyph: the direct call, with the same arguments as before.
-            (arr, n, sri, sgi, sbi, sw, fri, fgi, fbi,
-             fo, pr, al) = run[0]
-            self.dll.AddBezierPath(arr, n, sri, sgi, sbi, sw, fri, fgi, fbi,
-                                   fo, pr, 0, 1, al,
-                                   fri, fgi, fbi, 0.0, 0.0, 0.0, 0.0)
-            return
         count = len(run)
         ptrs = (ctypes.c_void_p * count)()
         counts = (ctypes.c_int * count)()
-        srgbs = (ctypes.c_int * (count * 3))()
-        frgbs = (ctypes.c_int * (count * 3))()
+        frow = (ctypes.c_void_p * count)()
+        fn = (ctypes.c_int * count)()
+        srow = (ctypes.c_void_p * count)()
+        sn = (ctypes.c_int * count)()
         widths = (ctypes.c_float * count)()
-        fops = (ctypes.c_float * count)()
-        progs = (ctypes.c_float * count)()
         alphas = (ctypes.c_float * count)()
-        for i, (arr, n, sri, sgi, sbi, sw, fri, fgi, fbi,
-                fo, pr, al) in enumerate(run):
+        for i, (arr, n, sw, fill_rows, stroke_rows, al) in enumerate(run):
             ptrs[i] = ctypes.addressof(arr)
             counts[i] = n
-            srgbs[i * 3] = sri
-            srgbs[i * 3 + 1] = sgi
-            srgbs[i * 3 + 2] = sbi
-            frgbs[i * 3] = fri
-            frgbs[i * 3 + 1] = fgi
-            frgbs[i * 3 + 2] = fbi
+            frow[i] = fill_rows.ctypes.data
+            fn[i] = len(fill_rows)
+            srow[i] = stroke_rows.ctypes.data if len(stroke_rows) else 0
+            sn[i] = len(stroke_rows)
             widths[i] = sw
-            fops[i] = fo
-            progs[i] = pr
             alphas[i] = al
-        self._add_bezier_run(count, ptrs, counts, srgbs, frgbs, widths,
-                             fops, progs, alphas)
+        self._add_bezier_run(count, ptrs, counts, frow, fn, srow, sn,
+                             widths, alphas)
 
     def _root_paint(self, cam, roots, idx, mob, angle, fixed_ids, cam_images,
                     skip_family=None):

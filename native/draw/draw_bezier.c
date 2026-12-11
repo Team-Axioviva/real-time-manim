@@ -144,31 +144,54 @@ RTM_EXPORT void AddBezierPath(
  */
 RTM_EXPORT void AddBezierRun(
     int count, const void *const *pointers, const int *counts,
-    const int *stroke_rgb, const int *fill_rgb,
-    const float *stroke_width, const float *fill_opacity,
-    const float *progress, const float *alpha)
+    const double *const *fill_rows, const int *fill_n,
+    const double *const *stroke_rows, const int *stroke_n,
+    const float *stroke_width, const float *alpha)
 {
     if (count <= 0 || pointers == NULL || counts == NULL) return;
     for (int i = 0; i < count; i++) {
-        if (pointers[i] == NULL) continue;
-        int sr = stroke_rgb ? stroke_rgb[i * 3] : 255;
-        int sg = stroke_rgb ? stroke_rgb[i * 3 + 1] : 255;
-        int sb = stroke_rgb ? stroke_rgb[i * 3 + 2] : 255;
-        int fr = fill_rgb ? fill_rgb[i * 3] : 255;
-        int fg = fill_rgb ? fill_rgb[i * 3 + 1] : 255;
-        int fb = fill_rgb ? fill_rgb[i * 3 + 2] : 255;
-        /* The exact arguments the direct call site passes: show_stroke = 0
-           (an outline would be its own strip walk), show_fill = 1, and the
-           second gradient stop equal to the first.  Stroke colour, stroke
-           width, fill opacity, progress and animation alpha are forwarded
-           unchanged -- native uses several of them even for a fill-only path,
-           and substituting constants moved pixels. */
+        if (pointers[i] == NULL || fill_rows == NULL || fill_rows[i] == NULL)
+            continue;
+        int nf = fill_n ? fill_n[i] : 1;
+        if (nf <= 0) continue;
+        /* The fill colour exactly as the Python side resolves it: one stop is
+           the colour, several are averaged (a sheen gradient), and the alpha
+           is the LARGEST stop so a faded fill still fades. */
+        const double *f0 = fill_rows[i];
+        double fr = 0.0, fg = 0.0, fb = 0.0, fa = 0.0;
+        if (nf == 1) {
+            fr = f0[0]; fg = f0[1]; fb = f0[2]; fa = f0[3];
+        } else {
+            for (int k = 0; k < nf; k++) {
+                const double *row = f0 + k * 4;
+                fr += row[0]; fg += row[1]; fb += row[2];
+                if (row[3] > fa) fa = row[3];
+            }
+            fr /= (double)nf; fg /= (double)nf; fb /= (double)nf;
+        }
+        int ns = stroke_n ? stroke_n[i] : 0;
+        double sr = fr, sg = fg, sb = fb;
+        if (ns > 0 && stroke_rows != NULL && stroke_rows[i] != NULL) {
+            sr = stroke_rows[i][0];
+            sg = stroke_rows[i][1];
+            sb = stroke_rows[i][2];
+        }
+        if (fa > 1.0) fa = 1.0;
+        if (fa < 0.0) fa = 0.0;
+        int fri = (int)nearbyint(fr * 255.0);
+        int fgi = (int)nearbyint(fg * 255.0);
+        int fbi = (int)nearbyint(fb * 255.0);
+        int sri = (int)nearbyint(sr * 255.0);
+        int sgi = (int)nearbyint(sg * 255.0);
+        int sbi = (int)nearbyint(sb * 255.0);
+        /* show_stroke = 0 (an outline is a strip walk of its own), show_fill =
+           1, progress complete, second gradient stop equal to the first: the
+           exact arguments the direct call site passes for a batched glyph. */
         AddBezierPath((const float *)pointers[i], counts[i],
-                      sr, sg, sb, stroke_width ? stroke_width[i] : 0.0f,
-                      fr, fg, fb, fill_opacity ? fill_opacity[i] : 1.0f,
-                      progress ? progress[i] : 1.0f, 0, 1,
-                      alpha ? alpha[i] : 1.0f,
-                      fr, fg, fb, 0.0f, 0.0f, 0.0f, 0.0f);
+                      sri, sgi, sbi, stroke_width ? stroke_width[i] : 0.0f,
+                      fri, fgi, fbi, (float)fa,
+                      1.0f, 0, 1, alpha ? alpha[i] : 1.0f,
+                      fri, fgi, fbi, 0.0f, 0.0f, 0.0f, 0.0f);
     }
 }
 

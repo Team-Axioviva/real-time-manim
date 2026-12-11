@@ -296,14 +296,14 @@ class CoreMixin:
             _bezier_run.restype = None
             _bezier_run.argtypes = [
                 ctypes.c_int,
-                ctypes.POINTER(ctypes.c_void_p),
-                ctypes.POINTER(ctypes.c_int),
-                ctypes.POINTER(ctypes.c_int),   # stroke rgb
-                ctypes.POINTER(ctypes.c_int),   # fill rgb
-                ctypes.POINTER(ctypes.c_float),  # stroke width
-                ctypes.POINTER(ctypes.c_float),  # fill opacity
-                ctypes.POINTER(ctypes.c_float),  # progress
-                ctypes.POINTER(ctypes.c_float),  # alpha
+                ctypes.POINTER(ctypes.c_void_p),   # per-glyph point arrays
+                ctypes.POINTER(ctypes.c_int),      # point counts
+                ctypes.POINTER(ctypes.c_void_p),   # per-glyph fill rows
+                ctypes.POINTER(ctypes.c_int),      # fill row counts
+                ctypes.POINTER(ctypes.c_void_p),   # per-glyph stroke rows
+                ctypes.POINTER(ctypes.c_int),      # stroke row counts
+                ctypes.POINTER(ctypes.c_float),    # stroke width
+                ctypes.POINTER(ctypes.c_float),    # animation alpha
             ]
         self._add_bezier_run = _bezier_run
         #: The DLL object the bindings above were made against.  The glyph-run

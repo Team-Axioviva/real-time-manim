@@ -19,6 +19,69 @@ from real_time_manim.render.util import (alpha_max, affine_frame_map, get_opacit
                                          store_screen_points)
 
 
+def _plain_rgba(fill_rows, stroke_rows):
+    """True when native can derive this glyph's colours from the raw arrays.
+
+    Anything whose colour comes from somewhere else -- a 3D shaded face, a
+    background image, an all-black fill (which manim treats as "unset"), a
+    write-stroke synthesis -- must stay on the Python path.
+    """
+    try:
+        if len(fill_rows) < 1 or len(stroke_rows) < 1:
+            return False
+        f0 = fill_rows[0]
+        if f0[0] == 0 and f0[1] == 0 and f0[2] == 0:
+            return False
+        s0 = stroke_rows[0]
+        if s0[0] == 0 and s0[1] == 0 and s0[2] == 0:
+            return False
+        if f0[3] <= 0.01:
+            return False
+        return (fill_rows.dtype == np.float64
+                and stroke_rows.dtype == np.float64
+                and fill_rows.flags.c_contiguous
+                and stroke_rows.flags.c_contiguous)
+    except Exception:
+        return False
+
+
+def _try_batch_plain(win, mob, arr, n, a):
+    """Send a plain filled glyph through the batch, skipping colour resolution.
+
+    This is the whole point of the batch: the ~400-line colour block below is
+    what a glyph costs, and a caption glyph is almost always a single flat fill
+    with no outline.  Everything the block would decide is either constant for
+    that case (show_fill = 1, progress = 1, show_stroke = 0, stroke width 0) or
+    handed to native as raw rgba rows, so the block can be skipped entirely.
+    Returns False for anything else, which then takes the full path.
+    """
+    collect = getattr(win, "_glyph_run_add", None)
+    # The direct path floors the path to whole cubics before submitting
+    # (`n = (n // 4) * 4`); a glyph's point list is 4k+1, so the floor has to
+    # happen here too or every glyph would look unaligned.
+    n = (n // 4) * 4
+    if collect is None or n < 8 or a <= 0.0:
+        return False
+    d = mob.__dict__
+    if (getattr(mob, "_write_active", False) or "_vulkan_progress_upper" in d
+            or float(d.get("_vulkan_progress", 1.0)) < 1.0
+            or getattr(mob, "_transforming", False)
+            or getattr(mob, "shade_in_3d", False)
+            or d.get("background_image") is not None):
+        return False
+    fill_rows = d.get("fill_rgbas")
+    stroke_rows = d.get("stroke_rgbas")
+    if fill_rows is None or stroke_rows is None:
+        return False
+    if not _plain_rgba(fill_rows, stroke_rows):
+        return False
+    if win._stroke_width(mob) != 0.0:
+        # An outline takes the strip walk further down; only the fill-only case
+        # is reproduced by the batched native call.
+        return False
+    return bool(collect(arr, n, 0.0, fill_rows, stroke_rows, a))
+
+
 def _flush_glyph_run(win):
     """Emit the collected glyph fills of the root being painted, if any.
 
@@ -853,6 +916,8 @@ class VMobjectMixin:
         # earlier batched fills and the layering would change.
         if n < 8:
             _flush_glyph_run(self)
+        elif _try_batch_plain(self, mob, flat, n, a):
+            return
         if n < 8:
             # Fill: render as a convex polygon when the mobject has fill opacity
             fo = 0.0
@@ -1237,22 +1302,6 @@ class VMobjectMixin:
                 _fill_progress = 1.0
             else:
                 show_fill = 0
-        _collect = getattr(self, '_glyph_run_add', None)
-        if (_collect is not None
-                and show_fill == 1 and _fill_progress >= 1.0 and _grad is None
-                and not do_stroke
-                and stroke_point_alpha == a
-                and _fill_arr is arr
-                and not getattr(mob, '_write_active', False)
-                and not getattr(mob, '_transforming', False)
-                and _collect(arr, n, sri, sgi, sbi, stroke_w,
-                             fri, fgi, fbi, fill_alpha, _fill_progress, a)):
-            # A plain filled glyph with no outline and no partial reveal: park
-            # it and let the root send them all in one native call
-            # (draw_bezier.c:AddBezierRun).  Everything that needs the small
-            # per-glyph rules -- gradients, windows, write strokes, morphing
-            # silhouettes -- falls through to the direct call below.
-            return
         _flush_glyph_run(self)
         self.dll.AddBezierPath(
             _fill_arr, _fill_n,
