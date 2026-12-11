@@ -22,20 +22,28 @@
 #include <stdlib.h>
 #include <string.h>
 
-static Rect g_rects[MAX_SHAPES];
+static Rect g_rects_floor[RTM_SHAPES_FLOOR];
+static Rect *g_rects = g_rects_floor;
 static int g_rect_count = 0;
-static Circle g_circles[MAX_SHAPES];
+static Circle g_circles_floor[RTM_SHAPES_FLOOR];
+static Circle *g_circles = g_circles_floor;
 static int g_circle_count = 0;
-static LineObj g_lines[MAX_SHAPES];
+static LineObj g_lines_floor[RTM_SHAPES_FLOOR];
+static LineObj *g_lines = g_lines_floor;
 static int g_line_count = 0;
-static EllipseObj g_ellipses[MAX_SHAPES];
+static EllipseObj g_ellipses_floor[RTM_SHAPES_FLOOR];
+static EllipseObj *g_ellipses = g_ellipses_floor;
 static int g_ellipse_count = 0;
-static PolygonObj g_polygons[MAX_SHAPES];
+static PolygonObj g_polygons_floor[RTM_SHAPES_FLOOR];
+static PolygonObj *g_polygons = g_polygons_floor;
 static int g_polygon_count = 0;
-static DashedLineObj g_dashed_lines[MAX_SHAPES];
+static DashedLineObj g_dashed_lines_floor[RTM_SHAPES_FLOOR];
+static DashedLineObj *g_dashed_lines = g_dashed_lines_floor;
 static int g_dashed_line_count = 0;
-static PointObj g_points[MAX_SHAPES];
+static PointObj g_points_floor[RTM_SHAPES_FLOOR];
+static PointObj *g_points = g_points_floor;
 static int g_point_count = 0;
+static uint32_t g_shapes_capacity = RTM_SHAPES_FLOOR;
 
 #define CMD_RECT 0
 #define CMD_CIRCLE 1
@@ -48,17 +56,92 @@ static int g_point_count = 0;
 /* One entry per submitted primitive now that the bezier fill and the
    line-strip stroke are replayed in place (draw_common.h).  A text-heavy
    frame alone pushes ~870 of them, and a dropped entry is a dropped shape. */
-#define MAX_DRAW_CMDS 65536
-static DrawCmd g_draw_cmds[MAX_DRAW_CMDS];
+static DrawCmd g_draw_cmds_floor[RTM_DRAW_CMDS_FLOOR];
+static DrawCmd *g_draw_cmds = g_draw_cmds_floor;
+static uint32_t g_draw_cmds_capacity = RTM_DRAW_CMDS_FLOOR;
 static int g_draw_cmd_count = 0;
 
+/* Grow a typed shape pool only when the derived budget needs more room.  The
+   seven allocations are all-or-nothing: on failure the old pointers stay valid
+   and the budget is pinned to the capacity that exists.  A 1080p run never
+   reaches this (budget == floor). */
+static int GrowShapePools(uint32_t want) {
+    Rect *rects = (Rect *)malloc(sizeof(Rect) * want);
+    Circle *circles = (Circle *)malloc(sizeof(Circle) * want);
+    LineObj *lines = (LineObj *)malloc(sizeof(LineObj) * want);
+    EllipseObj *ellipses = (EllipseObj *)malloc(sizeof(EllipseObj) * want);
+    PolygonObj *polygons = (PolygonObj *)malloc(sizeof(PolygonObj) * want);
+    DashedLineObj *dashed = (DashedLineObj *)malloc(sizeof(DashedLineObj) * want);
+    PointObj *points = (PointObj *)malloc(sizeof(PointObj) * want);
+    if (!rects || !circles || !lines || !ellipses || !polygons || !dashed ||
+        !points) {
+        free(rects); free(circles); free(lines); free(ellipses);
+        free(polygons); free(dashed); free(points);
+        return 0;
+    }
+    if (g_rects != g_rects_floor) free(g_rects);
+    if (g_circles != g_circles_floor) free(g_circles);
+    if (g_lines != g_lines_floor) free(g_lines);
+    if (g_ellipses != g_ellipses_floor) free(g_ellipses);
+    if (g_polygons != g_polygons_floor) free(g_polygons);
+    if (g_dashed_lines != g_dashed_lines_floor) free(g_dashed_lines);
+    if (g_points != g_points_floor) free(g_points);
+    g_rects = rects; g_circles = circles; g_lines = lines;
+    g_ellipses = ellipses; g_polygons = polygons;
+    g_dashed_lines = dashed; g_points = points;
+    g_shapes_capacity = want;
+    return 1;
+}
+
+void RtmResizeShapePools(void) {
+    uint32_t shapes = g_rtm_budgets.max_shapes;
+    if (shapes > g_shapes_capacity && !GrowShapePools(shapes)) {
+        g_rtm_budgets.max_shapes = g_shapes_capacity;
+        fprintf(stderr, "[RTM budgets] shape pools: cannot allocate %u entries; "
+                        "keeping %u\n", shapes, g_shapes_capacity);
+    }
+    uint32_t cmds = g_rtm_budgets.max_draw_cmds;
+    if (cmds > g_draw_cmds_capacity) {
+        DrawCmd *fresh = (DrawCmd *)malloc(sizeof(DrawCmd) * cmds);
+        if (fresh == NULL) {
+            g_rtm_budgets.max_draw_cmds = g_draw_cmds_capacity;
+            fprintf(stderr, "[RTM budgets] draw cmds: cannot allocate %u "
+                            "entries; keeping %u\n", cmds,
+                            g_draw_cmds_capacity);
+        } else {
+            if (g_draw_cmds != g_draw_cmds_floor) free(g_draw_cmds);
+            g_draw_cmds = fresh;
+            g_draw_cmds_capacity = cmds;
+        }
+    }
+}
+
+void RtmReleaseShapePools(void) {
+    if (g_rects != g_rects_floor) free(g_rects);
+    if (g_circles != g_circles_floor) free(g_circles);
+    if (g_lines != g_lines_floor) free(g_lines);
+    if (g_ellipses != g_ellipses_floor) free(g_ellipses);
+    if (g_polygons != g_polygons_floor) free(g_polygons);
+    if (g_dashed_lines != g_dashed_lines_floor) free(g_dashed_lines);
+    if (g_points != g_points_floor) free(g_points);
+    g_rects = g_rects_floor; g_circles = g_circles_floor;
+    g_lines = g_lines_floor; g_ellipses = g_ellipses_floor;
+    g_polygons = g_polygons_floor; g_dashed_lines = g_dashed_lines_floor;
+    g_points = g_points_floor;
+    g_shapes_capacity = RTM_SHAPES_FLOOR;
+    if (g_draw_cmds != g_draw_cmds_floor) free(g_draw_cmds);
+    g_draw_cmds = g_draw_cmds_floor;
+    g_draw_cmds_capacity = RTM_DRAW_CMDS_FLOOR;
+    g_draw_cmd_count = 0;
+}
+
 void DrawCmd_Push(int type, int index) {
-    if (g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         g_draw_cmds[g_draw_cmd_count++] = (DrawCmd){ type, index, g_paint_z };
     }
 }
 RTM_EXPORT void AddRect(float x, float y, float hw, float hh, float rot, int r, int g, int b, int border_r, int border_g, int border_b, float border_width, float stroke_progress, float alpha) {
-    if (g_rect_count < MAX_SHAPES && g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_rect_count < g_rtm_budgets.max_shapes && g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         g_rects[g_rect_count] = (Rect){ x, y, hw, hh, rot, r, g, b, border_r, border_g, border_b, border_width, stroke_progress, alpha };
         g_draw_cmds[g_draw_cmd_count++] = (DrawCmd){ CMD_RECT, g_rect_count, g_paint_z };
         g_rect_count++;
@@ -66,7 +149,7 @@ RTM_EXPORT void AddRect(float x, float y, float hw, float hh, float rot, int r, 
 }
 
 RTM_EXPORT void AddCircle(float x, float y, float radius, int r, int g, int b, int border_r, int border_g, int border_b, float border_width, float stroke_progress, float alpha) {
-    if (g_circle_count < MAX_SHAPES && g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_circle_count < g_rtm_budgets.max_shapes && g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         g_circles[g_circle_count] = (Circle){ x, y, radius, r, g, b, border_r, border_g, border_b, border_width, stroke_progress, alpha };
         g_draw_cmds[g_draw_cmd_count++] = (DrawCmd){ CMD_CIRCLE, g_circle_count, g_paint_z };
         g_circle_count++;
@@ -155,7 +238,7 @@ RTM_EXPORT void AddCircles(int count, const float *xy, const float *radius,
                            const int *rgbs, const float *alphas) {
     if (xy == NULL || radius == NULL) return;
     for (int i = 0; i < count; i++) {
-        if (g_circle_count >= MAX_SHAPES || g_draw_cmd_count >= MAX_DRAW_CMDS) return;
+        if (g_circle_count >= g_rtm_budgets.max_shapes || g_draw_cmd_count >= g_rtm_budgets.max_draw_cmds) return;
         g_circles[g_circle_count] = (Circle){
             xy[i * 2], xy[i * 2 + 1], radius[i],
             rgbs ? rgbs[i * 3] : 255,
@@ -248,7 +331,7 @@ RTM_EXPORT int AddCircleRun(
     /* Fills first, in submission order: the Python sender pushes the whole
        run of discs before any outline (AddCircles then the strip groups). */
     for (int i = 0; i < count; i++) {
-        if (g_circle_count >= MAX_SHAPES || g_draw_cmd_count >= MAX_DRAW_CMDS)
+        if (g_circle_count >= g_rtm_budgets.max_shapes || g_draw_cmd_count >= g_rtm_budgets.max_draw_cmds)
             return i;
         g_circles[g_circle_count] = (Circle){
             (float)sx[i], (float)sy[i], (float)radii_px[i],
@@ -374,7 +457,7 @@ RTM_EXPORT void AddFaceRun(
 }
 
 RTM_EXPORT void AddLine(float x1, float y1, float x2, float y2, int width, int r, int g, int b, float alpha) {
-    if (g_line_count < MAX_SHAPES && g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_line_count < g_rtm_budgets.max_shapes && g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         g_lines[g_line_count] = (LineObj){ x1, y1, x2, y2, width, r, g, b, alpha };
         g_draw_cmds[g_draw_cmd_count++] = (DrawCmd){ CMD_LINE, g_line_count, g_paint_z };
         g_line_count++;
@@ -382,7 +465,7 @@ RTM_EXPORT void AddLine(float x1, float y1, float x2, float y2, int width, int r
 }
 
 RTM_EXPORT void AddEllipse(float x, float y, float rx, float ry, int r, int g, int b, int border_r, int border_g, int border_b, float border_width, float stroke_progress, float alpha) {
-    if (g_ellipse_count < MAX_SHAPES && g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_ellipse_count < g_rtm_budgets.max_shapes && g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         g_ellipses[g_ellipse_count] = (EllipseObj){ x, y, rx, ry, r, g, b, border_r, border_g, border_b, border_width, stroke_progress, alpha };
         g_draw_cmds[g_draw_cmd_count++] = (DrawCmd){ CMD_ELLIPSE, g_ellipse_count, g_paint_z };
         g_ellipse_count++;
@@ -397,7 +480,7 @@ RTM_EXPORT void AddPolygon(float x, float y, int r, int g, int b, int border_r, 
        cannot be drawn with fewer than 3 vertices. */
     if (verts == NULL) return;
     if (vert_count < 3 || vert_count > MAX_POLYGON_VERTS) return;
-    if (g_polygon_count < MAX_SHAPES && g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_polygon_count < g_rtm_budgets.max_shapes && g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         PolygonObj* p = &g_polygons[g_polygon_count];
         p->x = x; p->y = y;
         p->r = r; p->g = g; p->b = b;
@@ -488,7 +571,7 @@ RTM_EXPORT void AddDashedLine(float x1, float y1, float x2, float y2, int width,
        CPU pinned (Python's own guards do not cover every caller, e.g. a grow
        animation that scales the dash to 0 mid-flight). */
     if (!(dash_length > 0.0f) || !(gap_length > 0.0f)) return;
-    if (g_dashed_line_count < MAX_SHAPES && g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_dashed_line_count < g_rtm_budgets.max_shapes && g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         g_dashed_lines[g_dashed_line_count] = (DashedLineObj){ x1, y1, x2, y2, width, r, g, b, dash_length, gap_length, alpha };
         g_draw_cmds[g_draw_cmd_count++] = (DrawCmd){ CMD_DASHED_LINE, g_dashed_line_count, g_paint_z };
         g_dashed_line_count++;
@@ -496,7 +579,7 @@ RTM_EXPORT void AddDashedLine(float x1, float y1, float x2, float y2, int width,
 }
 
 RTM_EXPORT void AddPoint(float x, float y, int r, int g, int b, float alpha, float radius) {
-    if (g_point_count < MAX_SHAPES && g_draw_cmd_count < MAX_DRAW_CMDS) {
+    if (g_point_count < g_rtm_budgets.max_shapes && g_draw_cmd_count < g_rtm_budgets.max_draw_cmds) {
         g_points[g_point_count] = (PointObj){ x, y, r, g, b, alpha, radius };
         g_draw_cmds[g_draw_cmd_count++] = (DrawCmd){ CMD_POINT, g_point_count, g_paint_z };
         g_point_count++;
@@ -504,7 +587,7 @@ RTM_EXPORT void AddPoint(float x, float y, int r, int g, int b, float alpha, flo
 }
 
 RTM_EXPORT void AddImageQuad(unsigned long long token, unsigned long long digest, const unsigned char *rgba, int w, int h, const float *xy8, float opacity) {
-    if (g_image_quad_count >= MAX_IMAGE_QUADS || g_draw_cmd_count >= MAX_DRAW_CMDS) return;
+    if (g_image_quad_count >= MAX_IMAGE_QUADS || g_draw_cmd_count >= g_rtm_budgets.max_draw_cmds) return;
     if (rgba == NULL || xy8 == NULL || w <= 0 || h <= 0) return;
     if (Tex_Ensure(token, digest, rgba, w, h) < 0) return;         // upload failed / table full
     ImageQuad *q = &g_image_quads[g_image_quad_count];

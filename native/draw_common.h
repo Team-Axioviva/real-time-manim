@@ -2,9 +2,11 @@
 #define DRAW_COMMON_H
 
 #include "vulkan_core.h"
+#include "rtm_budget.h"
 #include <math.h>
 
-extern float g_vertices[];
+/* Heap-or-static vertex scratch; see RtmResizeVertexPool in vulkan_draw.c. */
+extern float *g_vertices;
 extern uint32_t g_vertex_count;
 extern VkExtent2D g_swapchain_ext;
 
@@ -20,8 +22,13 @@ extern float g_paint_z;
  * on ThreeDSurfacePlot: lit pixels 71 068 at 854x480 (correct) but only 147 396
  * at 1920x1080 against CE's 355 469, i.e. the fills were being discarded from
  * the point the cap was hit (which also reads as "the lighting comes and goes"
- * and "only half of the shape").  Windows now matches the other platforms. */
-#define MAX_VERTICES 4194304
+ * and "only half of the shape").  Windows now matches the other platforms.
+ *
+ * The cap is no longer this constant: it is `g_rtm_budgets.max_vertices`, which
+ * RtmBudgetsApply derives from the swapchain size (rtm_budget.h).  The constant
+ * stays as the 1080p floor, so the 1080p budget -- and therefore every 1080p
+ * frame -- is exactly what it was.  At 2160p the cap scales (2.5 vertices per
+ * pixel, measured) so the 4x fill area no longer drops fills. */
 
 static inline void ToNDC(float px, float py, float *nx, float *ny) {
     *nx = (px / (float)g_swapchain_ext.width) * 2.0f - 1.0f;
@@ -35,7 +42,7 @@ static inline void ToNDC(float px, float py, float *nx, float *ny) {
 extern float *g_vertex_target;
 
 static inline int PushVertex(float px, float py, float r, float g, float b, float a) {
-    if (g_vertex_count >= MAX_VERTICES) return 0;
+    if (g_vertex_count >= g_rtm_budgets.max_vertices) return 0;
 
     float nx, ny;
     ToNDC(px, py, &nx, &ny);

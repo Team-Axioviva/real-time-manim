@@ -14,7 +14,7 @@ void BuildVerticesFromPoints(const PointObj* points, int count) {
         const int segs = curve_segments_base(radius, 1.0f, 12);
         const float step = 2.0f * 3.14159265f / (float)segs;
 
-        if (g_vertex_count + segs * 3 > MAX_VERTICES) break;
+        if (g_vertex_count + segs * 3 > g_rtm_budgets.max_vertices) break;
 
         for (int j = 0; j < segs; j++) {
             float a1 = step * (float)j;

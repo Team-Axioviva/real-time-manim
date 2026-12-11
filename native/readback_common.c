@@ -6,6 +6,7 @@
  * platform_mac.m).  Everything here is plain Vulkan; no OS headers.
  */
 #include "readback_common.h"
+#include "rtm_budget.h"
 #include "vulkan_core.h"
 
 #include <stdint.h>
@@ -39,7 +40,7 @@ uint32_t g_last_img_idx = 0;
 // Persistent staging buffer for SaveScreenshot readback (allocated once,
 // reused across frames). Per-frame create/destroy of an 8MB buffer is slow.
 //
-// The buffer carries SS_SLOTS slots because a fast record arms frame k, draws
+// The buffer carries g_ss_slots slots because a fast record arms frame k, draws
 // it, and reads it only after frame k+1 has been submitted -- that is what hides
 // the GPU fence wait (measured ~2 ms of an ~8 ms frame).  With one slot the next
 // frame's copy would overwrite the pixels still waiting to be read.
@@ -48,13 +49,16 @@ static VkDeviceMemory g_ss_mem = VK_NULL_HANDLE;
 static VkDeviceSize g_ss_slot_size = 0;      // bytes per slot (w*h*4)
 static void *g_ss_map = NULL;
 
-// Readback ring state.  SS_SLOTS slots let a record loop read frame k after
-// frame k+1 has been submitted without losing pixels (see the note further
-// down).  g_ss_pending[s] means slot s holds an in-flight or unread copy, whose
-// completion is the in-flight fence g_ss_frame[s].
-#define SS_SLOTS 2
-static uint32_t g_ss_frame[SS_SLOTS] = {0, 0};   // fence index per slot
-static int g_ss_pending[SS_SLOTS] = {0, 0};      // copy landed, not read yet
+// Readback ring state.  The slot count is derived from the surface size at
+// init (rtm_budget.h: 256 MiB ring budget, minimum 2, maximum 8): at 1080p a
+// 4-byte-per-pixel slot is 8 MiB, so 8 slots fit; at 2160p it is 33 MiB and 8
+// slots are 253 MiB.  SS_SLOTS_MAX is only the compile-time array bound -- the
+// live depth is g_ss_slots.  g_ss_pending[s] means slot s holds an in-flight or
+// unread copy, whose completion is the in-flight fence g_ss_frame[s].
+#define SS_SLOTS_MAX RTM_READBACK_SLOTS_MAX
+static uint32_t g_ss_slots = RTM_READBACK_SLOTS_MIN;
+static uint32_t g_ss_frame[SS_SLOTS_MAX] = {0};   // fence index per slot
+static int g_ss_pending[SS_SLOTS_MAX] = {0};      // copy landed, not read yet
 static int g_ss_slot = -1;          // slot the ARMED copy will write
 static int g_ss_last_slot = 0;      // slot of the newest landed copy
 static uint32_t g_ss_next_slot = 0; // round-robin arm target
@@ -64,7 +68,11 @@ static uint32_t g_ss_next_slot = 0; // round-robin arm target
 static int g_ss_needs_invalidate = 0;
 
 static int EnsureScreenshotBuffer(VkDeviceSize size) {
-    if (g_ss_buf != VK_NULL_HANDLE && g_ss_slot_size >= size) return 1;
+    uint32_t want = g_rtm_budgets.readback_slots;
+    if (want < RTM_READBACK_SLOTS_MIN) want = RTM_READBACK_SLOTS_MIN;
+    if (want > SS_SLOTS_MAX) want = SS_SLOTS_MAX;
+    if (g_ss_buf != VK_NULL_HANDLE && g_ss_slot_size >= size &&
+        g_ss_slots >= want) return 1;
     if (g_ss_buf != VK_NULL_HANDLE) {
         /* A frame in flight may still be DMA-ing into the OLD buffer (the arm
            happened before its draw, the grow happens before the next one), and
@@ -81,14 +89,15 @@ static int EnsureScreenshotBuffer(VkDeviceSize size) {
         // SaveScreenshot would read g_ss_map == NULL through the "reliable"
         // path.
         g_ss_copied = 0;
-        g_ss_pending[0] = g_ss_pending[1] = 0;
+        for (uint32_t i = 0; i < SS_SLOTS_MAX; i++) g_ss_pending[i] = 0;
+        g_ss_slots = RTM_READBACK_SLOTS_MIN;
         g_ss_slot = -1;
         g_ss_last_slot = 0;
         g_ss_next_slot = 0;
     }
 
     // Allocate a pure host-readable staging buffer (HOST_VISIBLE, NOT
-    // DEVICE_LOCAL) holding SS_SLOTS frames.
+    // DEVICE_LOCAL) holding `want` frames.
     //
     // The memory type matters more than anything else in this file.  Reading
     // the mapped buffer is the bulk of a fast record's per-frame cost, and the
@@ -100,7 +109,7 @@ static int EnsureScreenshotBuffer(VkDeviceSize size) {
     // or it would read cache lines from before that write.
     VkBufferCreateInfo bi = {0};
     bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    bi.size = size * SS_SLOTS;              // one slot per ring position
+    bi.size = size * (VkDeviceSize)want;    // one slot per ring position
     bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     if (vkCreateBuffer(g_dev, &bi, NULL, &g_ss_buf) != VK_SUCCESS) return 0;
@@ -156,7 +165,7 @@ static int EnsureScreenshotBuffer(VkDeviceSize size) {
         g_ss_slot_size = 0;
         return 0;
     }
-    if (vkMapMemory(g_dev, g_ss_mem, 0, size * SS_SLOTS, 0, &g_ss_map)
+    if (vkMapMemory(g_dev, g_ss_mem, 0, size * (VkDeviceSize)want, 0, &g_ss_map)
             != VK_SUCCESS) {
         vkDestroyBuffer(g_dev, g_ss_buf, NULL);
         vkFreeMemory(g_dev, g_ss_mem, NULL);
@@ -167,6 +176,7 @@ static int EnsureScreenshotBuffer(VkDeviceSize size) {
         return 0;
     }
     g_ss_slot_size = size;
+    g_ss_slots = want;
     // Cached memory must be invalidated before the CPU reads the GPU's copy;
     // write-combined memory reads straight through and needs nothing.
     g_ss_needs_invalidate = is_cached;
@@ -197,7 +207,9 @@ static void FreeScreenshotBuffer(void) {
         g_ss_buf = VK_NULL_HANDLE;
         g_ss_mem = VK_NULL_HANDLE;
         g_ss_slot_size = 0;
-        g_ss_pending[0] = g_ss_pending[1] = 0;
+        g_ss_pending[0] = 0;
+        for (uint32_t i = 1; i < SS_SLOTS_MAX; i++) g_ss_pending[i] = 0;
+        g_ss_slots = RTM_READBACK_SLOTS_MIN;
         g_ss_slot = -1;
     }
 }
@@ -212,7 +224,7 @@ static void FreeScreenshotBuffer(void) {
 // present, while the image is still ours and fully rendered.  This is the same
 // design the macOS build uses.
 //
-// The buffer carries SS_SLOTS slots (see the state block above) and the arm
+// The buffer carries g_ss_slots slots (see the state block above) and the arm
 // picks them round-robin, so a record loop can read frame k *after* frame k+1
 // was submitted -- hiding the fence wait -- without frame k+1's copy landing on
 // pixels nobody has read yet.
@@ -245,9 +257,9 @@ RTM_EXPORT int Vulkan_RequestReadback(void) {
     // means a caller armed more frames than it read; then round-robin wins and
     // the older frame is lost -- a gapped capture cannot be deferred safely.)
     int slot = (int)g_ss_next_slot;
-    int other = (slot + 1) % SS_SLOTS;
+    int other = (slot + 1) % (int)g_ss_slots;
     if (g_ss_pending[slot] && !g_ss_pending[other]) slot = other;
-    g_ss_next_slot = (slot + 1) % SS_SLOTS;
+    g_ss_next_slot = (uint32_t)((slot + 1) % (int)g_ss_slots);
     g_ss_slot = slot;
     g_ss_copied = 0;
     g_ss_arm = 1;
@@ -261,7 +273,7 @@ int Platform_RecordReadbackCopy(VkCommandBuffer cmd,
                                 uint32_t frame_idx) {
     if (!g_ss_arm || g_ss_buf == VK_NULL_HANDLE) return 0;
     if (img_idx >= g_swapchain_img_count) return 0;
-    int slot = (g_ss_slot >= 0 && g_ss_slot < SS_SLOTS) ? g_ss_slot : 0;
+    int slot = (g_ss_slot >= 0 && g_ss_slot < (int)g_ss_slots) ? g_ss_slot : 0;
 
     VkImageMemoryBarrier b = {0};
     b.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -375,7 +387,7 @@ static void CopySwapchainImageToBuffer(uint32_t img_idx, VkBuffer dst, int w, in
 
 // The CPU-side pointer to one ring slot's pixels.
 static const unsigned char *SsSlotPtr(int slot) {
-    if (g_ss_map == NULL || slot < 0 || slot >= SS_SLOTS) return NULL;
+    if (g_ss_map == NULL || slot < 0 || slot >= (int)g_ss_slots) return NULL;
     return (const unsigned char *)g_ss_map + (VkDeviceSize)slot * g_ss_slot_size;
 }
 
@@ -564,7 +576,7 @@ RTM_EXPORT int SaveScreenshotRawBGRA(unsigned char *out, int out_cap,
 RTM_EXPORT int SaveScreenshotSlotBGRA(int slot, unsigned char *out,
                                                  int out_cap, int *out_size) {
     if (!g_is_ready || !g_swapchain || !out) return 0;
-    if (slot < 0 || slot >= SS_SLOTS) return 0;
+    if (slot < 0 || slot >= (int)g_ss_slots) return 0;
     int w = (int)g_swapchain_ext.width;
     int h = (int)g_swapchain_ext.height;
     if (w <= 0 || h <= 0) return 0;

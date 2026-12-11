@@ -20,7 +20,7 @@ void BuildVerticesFromCircles(const Circle *circles, int count) {
             if (fill_segs > segs) fill_segs = segs;
             if (fill_segs < 1) fill_segs = 1;
 
-            if (g_vertex_count + (fill_segs * 3) > MAX_VERTICES) break;
+            if (g_vertex_count + (fill_segs * 3) > g_rtm_budgets.max_vertices) break;
 
             float start_x = c->x + fill_radius;
             float start_y = c->y;
@@ -45,7 +45,7 @@ void BuildVerticesFromCircles(const Circle *circles, int count) {
             if (draw_segs > segs) draw_segs = segs;
             if (draw_segs < 1) draw_segs = 1;
 
-            if (g_vertex_count + (draw_segs * 6) > MAX_VERTICES) break;
+            if (g_vertex_count + (draw_segs * 6) > g_rtm_budgets.max_vertices) break;
 
             float inner_r = fill_radius;
             float outer_r = c->radius;
