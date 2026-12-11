@@ -1010,7 +1010,24 @@ class PlayMixin:
         _prog_on = bool(self._fast_record
                         and not getattr(self, '_fast_record_count_only', False)
                         and getattr(self, '_fast_record_segment', None) is None)
-        for k in range(n_frames):
+        # A frame-parallel worker draws only its own window, but it used to
+        # *evaluate* every earlier frame to get there (`render_at(draw=False)`).
+        # That replay is what kept `jobs=N` from scaling: the last worker still
+        # paid for the whole timeline.  When nothing accumulates between frames
+        # -- no mobject updater, no stateful animation, no stop_condition, and
+        # not a frozen hold (see `Timeline.can_fast_forward`) -- one evaluation
+        # at the window's first frame is bit-identical to stepping through all
+        # of them, so jump straight there.
+        _jump = 0
+        if (seg is not None and stop_cond is None and not frozen_repeat
+                and tl.can_fast_forward()):
+            _first = seg[0] - self._fast_record_frame_idx
+            if _first > 1:
+                _jump = min(_first - 1, n_frames - 1)
+        if _jump:
+            tl.fast_forward_to(_jump * dt, dt, _jump)
+            self._fast_record_frame_idx += _jump
+        for k in range(_jump, n_frames):
             frame_start = time.time()
             # `idx` is only meaningful while fast-recording (a stand-in window
             # has no frame counter at all), so it stays inside that branch.

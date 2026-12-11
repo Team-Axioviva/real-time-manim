@@ -50,6 +50,29 @@ def is_animation_stateful(anim):
     return False
 
 
+def scene_has_updaters(scene):
+    """True when a frame's state depends on the frames before it.
+
+    The only per-frame state RTM drives outside an animation is
+    ``Mobject.updaters``: ``_run_mobject_updaters`` reads that list and calls
+    it directly (it does not go through manim's ``Mobject.update``), so this is
+    exactly the set of mobjects whose state accumulates.  A frame-parallel
+    worker uses it to decide whether it can jump straight to its window instead
+    of replaying every earlier frame (see ``Timeline.can_fast_forward``).
+    """
+    stack = list(getattr(scene, "mobjects", ()))
+    seen = set()
+    while stack:
+        mob = stack.pop()
+        if id(mob) in seen:
+            continue
+        seen.add(id(mob))
+        if getattr(mob, "updaters", None):
+            return True
+        stack.extend(getattr(mob, "submobjects", ()))
+    return False
+
+
 def _is_manim_animation(anim):
     """True for manim's own animations *and* user subclasses of them.
 
@@ -691,6 +714,43 @@ class Timeline:
             return local
         k = round(local / step)
         return k * step if abs(local - k * step) <= 1e-9 else local
+
+    def can_fast_forward(self):
+        """True when ``evaluate(t)`` alone gives the state a walk would reach.
+
+        Two things make a frame depend on its predecessors: a stateful
+        animation (an animation-level updater that accumulates) and a mobject
+        updater.  Without either, every frame is a pure function of ``t`` --
+        the interpolation is derived from the snapshot ``begin()`` took -- so a
+        random-access evaluation is identical to stepping every frame.
+        """
+        ok = self.__dict__.get("_fast_forward_ok")
+        if ok is None:
+            ok = (not any(e["stateful"] for e in self._entries)
+                  and not scene_has_updaters(self.scene))
+            self._fast_forward_ok = ok
+        return ok
+
+    def fast_forward_to(self, t, dt, skipped):
+        """Jump to ``t`` instead of evaluating ``skipped`` frames before it.
+
+        Only legal when :meth:`can_fast_forward` holds.  ``dt`` is the walk's
+        frame duration and ``skipped`` how many frames are being passed over;
+        ``Scene.time`` still gets every one of those advances because user code
+        can read it (``_advance_scene_time`` is a single addition).
+        """
+        first = self._last_t is None
+        self.evaluate(t, dt=0.0, drive=False)
+        self._last_t = t
+        if skipped > 0:
+            # The clock advances once per EMITTED frame (``render_at``), so
+            # ``skipped`` passed-over frames plus the caller's frame at ``t``
+            # (whose own dt is 0 -- the state is already there) is ``skipped +
+            # 1`` steps.  Replaying ``_advance_scene_time`` keeps ``Scene.time``
+            # bit-identical to the walk, which user code can read.
+            self._advance_scene_time(self._frame_duration() if first else dt)
+            for _ in range(skipped):
+                self._advance_scene_time(dt)
 
     def _advance_scene_time(self, amount):
         """Advance the renderer clock ``Scene.time`` reads (manim semantics).

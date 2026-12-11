@@ -41,6 +41,31 @@ On Debian/Ubuntu: `apt install texlive-latex-extra texlive-science dvisvgm` (the
 **1080 passed, 76 skipped, 0 failed** (the remaining skips are the dev-only `tools/` files, the
 typst layer and the Windows-only prototypes).
 
+## Verifying `jobs=N` without a GPU
+
+The suite cannot cover the parallel recorder end to end (CI has no Vulkan device and
+the tests use stand-in DLLs), so its exactness is checked by hand:
+
+```bash
+# Encode losslessly, or the comparison measures the encoder instead of the
+# renderer: the workers encode their segments separately and they are joined
+# with `-c copy`, so a normal CRF encode reconstructs slightly differently at
+# each segment's keyframe even when the rendered frames are identical.
+python - <<'PY'
+from real_time_manim import fast_record_scene
+from my_scene import MyScene
+for jobs in (None, 4):
+    fast_record_scene(MyScene, "cmp_%s.mp4" % jobs, jobs=jobs, crf=0, overwrite=True)
+PY
+for j in None 4; do ffmpeg -loglevel error -i cmp_$j.mp4 -f framemd5 - | grep -v '^#' > cmp_$j.md5; done
+diff cmp_None.md5 cmp_4.md5        # must be empty
+```
+
+`test_fast_forward.py::test_a_draw_false_replay_matches_the_drawn_walk` pins the
+property underneath in pure Python: a frame-parallel worker replays the frames
+before its window with `render_at(draw=False)`, which must leave exactly the
+state the drawn walk leaves.
+
 ## Dev-only tests
 
 Seven files (`test_check_bindings`, `test_open_path_chord`, `test_phase1a_animations`,

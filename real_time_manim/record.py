@@ -416,9 +416,20 @@ def _parallel_plan(scene, jobs, fps: int, hidden: bool, count_only: bool,
         # share of a frame that is, so a scene with heavy updaters gets its
         # bigger blocks early instead of at the end.
         ratio = 0.0
+        # A pure timeline (no mobject updater, no stateful animation) is a
+        # function of time: the worker jumps to its window instead of replaying
+        # the frames before it (Timeline.can_fast_forward / fast_forward_to),
+        # so the replay the ratio models costs nothing and the split should be
+        # even.  This is the structural answer, and it is also the more
+        # reliable one: the probe times a schedule-mode timeline that carries
+        # every play at once, which over-states the evaluation share of a
+        # multi-play scene (measured on a 15-play Transform scene: 0.70 on the
+        # first four frames, where the live per-play walk is ~0.05).
+        pure = bool(getattr(getattr(server, "timeline", None),
+                            "can_fast_forward", lambda: False)())
         try:
             sample = times[:4] if times else []
-            if len(sample) >= 2:
+            if len(sample) >= 2 and not pure:
                 t0 = time.perf_counter()
                 for t in sample:
                     server.timeline.render_at(t, draw=False)
