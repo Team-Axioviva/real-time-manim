@@ -169,7 +169,7 @@ def _render_dll_call_counts(mathtex, alpha):
     """
     import real_time_manim.vulkan_bind as vb
 
-    renderer = vb.MLWindow(400, 200)
+    renderer = vb.MLWindow(640, 360)
     counters = {"bezier": 0, "linestrip": 0, "max_vertex_alpha": 0.0,
                 "min_vertex_alpha": 1.0,
                 "max_width": 0.0, "min_width": float("inf")}

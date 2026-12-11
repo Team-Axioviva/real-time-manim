@@ -35,7 +35,7 @@ class _Recorder:
 
 def _emit(mob):
     """Send ``mob`` through the real dispatch with the DLL replaced by a spy."""
-    renderer = vb.MLWindow(400, 200, hidden=True)
+    renderer = vb.MLWindow(640, 360, hidden=True)
     recorder = _Recorder()
     real_dll = renderer.dll
     renderer.dll = recorder

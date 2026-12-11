@@ -8,7 +8,7 @@ derives its own range from ``(n_frames, jobs, index)`` -- the same pure function
 on every process.
 
     python -m real_time_manim._record_worker <kind> <target> <qual> \\
-        <index> <jobs> <n_frames> <out.mp4> <fps>
+        <index> <jobs> <n_frames> <out.mp4> <fps> [<width> <height> <ratio>]
 
 ``kind``/``target``/``qual`` identify the scene class (see ``resolve_scene``);
 the parent passes its ``sys.path`` through ``RTM_RECORD_SYSPATH`` (and
@@ -156,7 +156,19 @@ def main(argv=None):
     kind, target, qual, index, jobs, n_frames, out_path, fps = (
         argv[0], argv[1], argv[2], int(argv[3]), int(argv[4]), int(argv[5]),
         argv[6], int(argv[7]))
-    ratio = float(argv[8]) if len(argv) > 8 else 0.0
+    # The parent sends ``fps width height ratio``; the trailing pair is
+    # optional so an invocation from before the format plumbing (``fps
+    # ratio``) still works.  Without a size the worker falls back to the
+    # default and cannot write the format sidecar the parent verifies.
+    width = height = 0
+    ratio = 0.0
+    rest = argv[8:]
+    if len(rest) == 1:
+        ratio = float(rest[0])
+    elif len(rest) >= 2:
+        width, height = int(rest[0]), int(rest[1])
+        if len(rest) > 2:
+            ratio = float(rest[2])
     os.environ["RTM_IN_WORKER"] = "1"              # belt and braces: no re-split
     extra = os.environ.get("RTM_RECORD_SYSPATH")
     if extra:
@@ -188,11 +200,25 @@ def main(argv=None):
         # The parent already ran this construct on screen: keep the workers
         # quiet so a split record prints the scene as often as a single pass
         # does.
+        pipeline = {"fps": fps}
+        if width > 0 and height > 0:
+            pipeline["width"] = width
+            pipeline["height"] = height
         with open(os.devnull, "w") as devnull, \
                 contextlib.redirect_stdout(devnull):
             fast_record_scene(
                 scene_cls, out_path, segment=(start, end), pipe_segment=True,
-                hidden=True, overwrite=True, verbose=False, cleanup=False)
+                hidden=True, overwrite=True, verbose=False, cleanup=False,
+                **pipeline)
+            if width > 0 and height > 0:
+                # The parent refuses to concatenate segments that disagree on
+                # the format; record what this worker was told to produce next
+                # to the segment.  The pipe itself already validates the
+                # readback size against this trio.
+                with open(out_path + ".format.json", "w",
+                          encoding="utf-8") as fh:
+                    json.dump({"width": int(width), "height": int(height),
+                               "fps": int(fps)}, fh)
             if index == 0:
                 # The parent muxes the concatenated file once all workers are
                 # done; every worker hears the same cues, so one report is
