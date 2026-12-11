@@ -174,6 +174,78 @@ class PaintMixin:
         return -1
 
 
+    #: Cap on glyphs collected per root (one native call).  A text root is a
+    #: word or a line, so a few hundred entries covers it; the cap only bounds
+    #: the pointer/colour arrays.
+    _GLYPH_RUN_MAX = 1024
+
+    def _glyph_run_begin(self):
+        """Start collecting fill-only bezier paths for one painted root."""
+        if getattr(self, "_add_bezier_run", None) is None:
+            return
+        dll = getattr(self, "dll", None)
+        if dll is not getattr(self, "_native_dll", None):
+            # A swapped-in DLL (the replay cache's recorder, a test recorder)
+            # must see the per-glyph calls, not one batched one.
+            return
+        self._glyph_run = []
+
+    def _glyph_run_add(self, arr, n, sri, sgi, sbi, stroke_w,
+                       fri, fgi, fbi, fill_opacity, progress, alpha):
+        """Collect one glyph; False means "emit it now instead"."""
+        run = self.__dict__.get("_glyph_run")
+        if run is None or len(run) >= self._GLYPH_RUN_MAX:
+            return False
+        if isinstance(self.dll, _ReplayDLL):
+            # A static root records its native calls once and replays them.
+            # The recorded arguments keep the arrays themselves (they are
+            # snapshotted), but a batched call only carries POINTERS to the
+            # per-glyph buffers, which die with the frame -- replaying it would
+            # read freed memory.  Record the plain per-glyph calls instead.
+            return False
+        run.append((arr, n, sri, sgi, sbi, stroke_w,
+                    fri, fgi, fbi, fill_opacity, progress, alpha))
+        return True
+
+    def _glyph_run_end(self):
+        """Emit everything collected for this root, in the original order."""
+        run = self.__dict__.pop("_glyph_run", None)
+        if not run:
+            return
+        if len(run) == 1:
+            # One glyph: the direct call, with the same arguments as before.
+            (arr, n, sri, sgi, sbi, sw, fri, fgi, fbi,
+             fo, pr, al) = run[0]
+            self.dll.AddBezierPath(arr, n, sri, sgi, sbi, sw, fri, fgi, fbi,
+                                   fo, pr, 0, 1, al,
+                                   fri, fgi, fbi, 0.0, 0.0, 0.0, 0.0)
+            return
+        count = len(run)
+        ptrs = (ctypes.c_void_p * count)()
+        counts = (ctypes.c_int * count)()
+        srgbs = (ctypes.c_int * (count * 3))()
+        frgbs = (ctypes.c_int * (count * 3))()
+        widths = (ctypes.c_float * count)()
+        fops = (ctypes.c_float * count)()
+        progs = (ctypes.c_float * count)()
+        alphas = (ctypes.c_float * count)()
+        for i, (arr, n, sri, sgi, sbi, sw, fri, fgi, fbi,
+                fo, pr, al) in enumerate(run):
+            ptrs[i] = ctypes.addressof(arr)
+            counts[i] = n
+            srgbs[i * 3] = sri
+            srgbs[i * 3 + 1] = sgi
+            srgbs[i * 3 + 2] = sbi
+            frgbs[i * 3] = fri
+            frgbs[i * 3 + 1] = fgi
+            frgbs[i * 3 + 2] = fbi
+            widths[i] = sw
+            fops[i] = fo
+            progs[i] = pr
+            alphas[i] = al
+        self._add_bezier_run(count, ptrs, counts, srgbs, frgbs, widths,
+                             fops, progs, alphas)
+
     def _root_paint(self, cam, roots, idx, mob, angle, fixed_ids, cam_images,
                     skip_family=None):
         """The whole-root paint as one deferred unit (see ``_PaintQueue``)."""
@@ -184,6 +256,10 @@ class PaintMixin:
             # Members whose last occurrence is in a later root are skipped
             # here, exactly like CE's remove_list_redundancies.
             self._skip_family_ids = skip_family
+            # Glyph fills of this root are collected and emitted as one native
+            # call; the order inside the root is the collection order, and the
+            # flush happens before the next root paints.
+            self._glyph_run_begin()
             try:
                 if idx in cam_images:
                     # An image that reads the camera's array only shows what was
@@ -200,6 +276,7 @@ class PaintMixin:
                     self._send(mob, angle, parent_alpha=1.0)
             finally:
                 self._skip_family_ids = None
+                self._glyph_run_end()
 
         return paint
 

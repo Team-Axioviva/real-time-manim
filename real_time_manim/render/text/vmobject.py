@@ -19,6 +19,17 @@ from real_time_manim.render.util import (alpha_max, affine_frame_map, get_opacit
                                          store_screen_points)
 
 
+def _flush_glyph_run(win):
+    """Emit the collected glyph fills of the root being painted, if any.
+
+    A stub host in the unit tests has no mixer at all; that is not an error,
+    it just means the per-glyph calls are used.
+    """
+    flush = getattr(win, "_glyph_run_end", None)
+    if flush is not None:
+        flush()
+
+
 def _black_fill_is_real(mob):
     """True when an all-zero ``fill_rgbas`` really IS the mobject's colour.
 
@@ -836,6 +847,12 @@ class VMobjectMixin:
                         flat[pi * 3 + 2] = 0.0
 
         n = len(flat) // 3
+        # Anything emitted below that is not a collected glyph fill must go
+        # AFTER the glyphs already parked for this root -- otherwise a small
+        # glyph's polygon (or an outline) would be pushed in front of the
+        # earlier batched fills and the layering would change.
+        if n < 8:
+            _flush_glyph_run(self)
         if n < 8:
             # Fill: render as a convex polygon when the mobject has fill opacity
             fo = 0.0
@@ -1220,6 +1237,23 @@ class VMobjectMixin:
                 _fill_progress = 1.0
             else:
                 show_fill = 0
+        _collect = getattr(self, '_glyph_run_add', None)
+        if (_collect is not None
+                and show_fill == 1 and _fill_progress >= 1.0 and _grad is None
+                and not do_stroke
+                and stroke_point_alpha == a
+                and _fill_arr is arr
+                and not getattr(mob, '_write_active', False)
+                and not getattr(mob, '_transforming', False)
+                and _collect(arr, n, sri, sgi, sbi, stroke_w,
+                             fri, fgi, fbi, fill_alpha, _fill_progress, a)):
+            # A plain filled glyph with no outline and no partial reveal: park
+            # it and let the root send them all in one native call
+            # (draw_bezier.c:AddBezierRun).  Everything that needs the small
+            # per-glyph rules -- gradients, windows, write strokes, morphing
+            # silhouettes -- falls through to the direct call below.
+            return
+        _flush_glyph_run(self)
         self.dll.AddBezierPath(
             _fill_arr, _fill_n,
             sri, sgi, sbi, stroke_w,
@@ -1229,6 +1263,7 @@ class VMobjectMixin:
         )
 
         if do_stroke:
+            _flush_glyph_run(self)
             if _submit_flat_stroke(
                     self, flat, n, progress_lower, progress_upper,
                     stroke_w, stroke_alpha, stroke_point_alpha,
