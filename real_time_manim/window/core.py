@@ -296,13 +296,18 @@ class CoreMixin:
             _bezier_run.restype = None
             _bezier_run.argtypes = [
                 ctypes.c_int,
-                ctypes.POINTER(ctypes.c_void_p),   # per-glyph point arrays
+                ctypes.POINTER(ctypes.c_void_p),   # per-glyph world points
                 ctypes.POINTER(ctypes.c_int),      # point counts
+                ctypes.POINTER(ctypes.c_float),    # frame scale
+                ctypes.POINTER(ctypes.c_float),    # screen origin x
+                ctypes.POINTER(ctypes.c_float),    # screen origin y
+                ctypes.POINTER(ctypes.c_float),    # parent offset x
+                ctypes.POINTER(ctypes.c_float),    # parent offset y
+                ctypes.POINTER(ctypes.c_float),    # baseline shift y
                 ctypes.POINTER(ctypes.c_void_p),   # per-glyph fill rows
                 ctypes.POINTER(ctypes.c_int),      # fill row counts
                 ctypes.POINTER(ctypes.c_void_p),   # per-glyph stroke rows
                 ctypes.POINTER(ctypes.c_int),      # stroke row counts
-                ctypes.POINTER(ctypes.c_float),    # stroke width
                 ctypes.POINTER(ctypes.c_float),    # animation alpha
             ]
         self._add_bezier_run = _bezier_run

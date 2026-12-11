@@ -279,7 +279,8 @@ class PaintMixin:
             return
         self._glyph_run = []
 
-    def _glyph_run_add(self, arr, n, stroke_w, fill_rows, stroke_rows, alpha):
+    def _glyph_run_add(self, pts, n, scale, ax, ay, offx, offy, bdy,
+                       fill_rows, stroke_rows, alpha):
         """Collect one glyph; False means "emit it now instead"."""
         run = self.__dict__.get("_glyph_run")
         if run is None or len(run) >= self._GLYPH_RUN_MAX:
@@ -287,10 +288,11 @@ class PaintMixin:
         if isinstance(self.dll, _ReplayDLL):
             # A static root records its native calls once and replays them, and
             # the recorded arguments keep the arrays themselves -- but a batched
-            # call only carries POINTERS to the per-glyph buffers, which die
-            # with the frame.  Record the plain per-glyph calls instead.
+            # call only carries POINTERS to per-glyph buffers that die with the
+            # frame.  Record the plain per-glyph calls instead.
             return False
-        run.append((arr, n, stroke_w, fill_rows, stroke_rows, alpha))
+        run.append((pts, n, scale, ax, ay, offx, offy, bdy,
+                    fill_rows, stroke_rows, alpha))
         return True
 
     def _glyph_run_end(self):
@@ -299,25 +301,36 @@ class PaintMixin:
         if not run:
             return
         count = len(run)
-        ptrs = (ctypes.c_void_p * count)()
+        pts_p = (ctypes.c_void_p * count)()
         counts = (ctypes.c_int * count)()
+        scale = (ctypes.c_float * count)()
+        ox = (ctypes.c_float * count)()
+        oy = (ctypes.c_float * count)()
+        offx = (ctypes.c_float * count)()
+        offy = (ctypes.c_float * count)()
+        bdy = (ctypes.c_float * count)()
         frow = (ctypes.c_void_p * count)()
         fn = (ctypes.c_int * count)()
         srow = (ctypes.c_void_p * count)()
         sn = (ctypes.c_int * count)()
-        widths = (ctypes.c_float * count)()
         alphas = (ctypes.c_float * count)()
-        for i, (arr, n, sw, fill_rows, stroke_rows, al) in enumerate(run):
-            ptrs[i] = ctypes.addressof(arr)
+        for i, (pts, n, sc, ax, ay, dx, dy, by,
+                fill_rows, stroke_rows, al) in enumerate(run):
+            pts_p[i] = pts.ctypes.data
             counts[i] = n
+            scale[i] = sc
+            ox[i] = ax
+            oy[i] = ay
+            offx[i] = dx
+            offy[i] = dy
+            bdy[i] = by
             frow[i] = fill_rows.ctypes.data
             fn[i] = len(fill_rows)
             srow[i] = stroke_rows.ctypes.data if len(stroke_rows) else 0
             sn[i] = len(stroke_rows)
-            widths[i] = sw
             alphas[i] = al
-        self._add_bezier_run(count, ptrs, counts, frow, fn, srow, sn,
-                             widths, alphas)
+        self._add_bezier_run(count, pts_p, counts, scale, ox, oy, offx, offy,
+                             bdy, frow, fn, srow, sn, alphas)
 
     def _root_paint(self, cam, roots, idx, mob, angle, fixed_ids, cam_images,
                     skip_family=None):

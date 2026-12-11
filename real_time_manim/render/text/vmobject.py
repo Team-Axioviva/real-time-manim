@@ -45,24 +45,22 @@ def _plain_rgba(fill_rows, stroke_rows):
         return False
 
 
-def _try_batch_plain(win, mob, arr, n, a):
-    """Send a plain filled glyph through the batch, skipping colour resolution.
+def _try_batch_projected(win, mob, pts, a, w, h, parent_offset, rot):
+    """Send a plain filled glyph straight from its world points.
 
-    This is the whole point of the batch: the ~400-line colour block below is
-    what a glyph costs, and a caption glyph is almost always a single flat fill
-    with no outline.  Everything the block would decide is either constant for
-    that case (show_fill = 1, progress = 1, show_stroke = 0, stroke width 0) or
-    handed to native as raw rgba rows, so the block can be skipped entirely.
-    Returns False for anything else, which then takes the full path.
+    The colour block and the per-point projection below are what a glyph costs,
+    and a caption glyph is almost always a flat fill with no outline, no
+    rotation, no grow and no baseline shift.  For exactly that shape native does
+    the projection (frame scale + origin + the root's offset) and derives the
+    colours from the raw rgba rows, so the whole block is skipped.  Anything
+    else returns False and takes the full path.
     """
     collect = getattr(win, "_glyph_run_add", None)
-    # The direct path floors the path to whole cubics before submitting
-    # (`n = (n // 4) * 4`); a glyph's point list is 4k+1, so the floor has to
-    # happen here too or every glyph would look unaligned.
-    n = (n // 4) * 4
-    if collect is None or n < 8 or a <= 0.0:
+    if collect is None or rot != 0.0 or a <= 0.0:
         return False
     d = mob.__dict__
+    if d.get("_grow_scale", 1.0) != 1.0 or d.get("_grow_point") is not None:
+        return False
     if (getattr(mob, "_write_active", False) or "_vulkan_progress_upper" in d
             or float(d.get("_vulkan_progress", 1.0)) < 1.0
             or getattr(mob, "_transforming", False)
@@ -76,10 +74,21 @@ def _try_batch_plain(win, mob, arr, n, a):
     if not _plain_rgba(fill_rows, stroke_rows):
         return False
     if win._stroke_width(mob) != 0.0:
-        # An outline takes the strip walk further down; only the fill-only case
-        # is reproduced by the batched native call.
         return False
-    return bool(collect(arr, n, 0.0, fill_rows, stroke_rows, a))
+    affine = affine_frame_map(w, h)
+    if affine is None:
+        return False
+    n = (len(pts) // 4) * 4
+    if n < 8 or pts.dtype != np.float64 or not pts.flags.c_contiguous:
+        return False
+    scale, ax, ay = affine
+    if parent_offset is None:
+        offx = offy = 0.0
+    else:
+        offx, offy = float(parent_offset[0]), float(parent_offset[1])
+    bdy = float(d.get("_baseline_dy", 0.0) or 0.0)
+    return bool(collect(pts, n, scale, ax, ay, offx, offy, bdy,
+                        fill_rows, stroke_rows, a))
 
 
 def _flush_glyph_run(win):
@@ -762,6 +771,10 @@ class VMobjectMixin:
         else:
             if len(pts) < 2:
                 return
+            if (len(pts) >= 8
+                    and _try_batch_projected(self, mob, pts, a, w, h,
+                                             parent_offset, rot)):
+                return
             if len(pts) < 4:
                 sr, sg, sb = 1, 1, 1
                 try:
@@ -922,8 +935,6 @@ class VMobjectMixin:
         # earlier batched fills and the layering would change.
         if n < 8:
             _flush_glyph_run(self)
-        elif _try_batch_plain(self, mob, flat, n, a):
-            return
         if n < 8:
             # Fill: render as a convex polygon when the mobject has fill opacity
             fo = 0.0

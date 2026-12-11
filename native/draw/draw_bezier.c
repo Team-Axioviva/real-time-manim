@@ -142,21 +142,44 @@ RTM_EXPORT void AddBezierPath(
  * `pointers[i]` points at `counts[i]` screen-space points (stride 3, float),
  * so the caller's per-glyph arrays are read in place -- nothing is copied.
  */
+#define GLYPH_MAX_POINTS 4096
+static float g_glyph_xy[GLYPH_MAX_POINTS * 3];
+
 RTM_EXPORT void AddBezierRun(
-    int count, const void *const *pointers, const int *counts,
+    int count, const void *const *world_points, const int *counts,
+    const float *scale, const float *ax, const float *ay,
+    const float *offx, const float *offy, const float *bdy,
     const double *const *fill_rows, const int *fill_n,
     const double *const *stroke_rows, const int *stroke_n,
-    const float *stroke_width, const float *alpha)
+    const float *alpha)
 {
-    if (count <= 0 || pointers == NULL || counts == NULL) return;
+    if (count <= 0 || world_points == NULL || counts == NULL) return;
     for (int i = 0; i < count; i++) {
-        if (pointers[i] == NULL || fill_rows == NULL || fill_rows[i] == NULL)
+        if (world_points[i] == NULL || fill_rows == NULL
+                || fill_rows[i] == NULL)
             continue;
+        int n = counts[i];
+        if (n < 8) continue;
+        if (n > GLYPH_MAX_POINTS) n = GLYPH_MAX_POINTS;
+        /* The projection the Python side used to do with numpy, in the same
+           order and precision: parent offset first, then one multiply/add per
+           axis in double, cast to the float the vertex array holds. */
+        const double *wp = (const double *)world_points[i];
+        const float sc = scale ? scale[i] : 1.0f;
+        const float ox = ax ? ax[i] : 0.0f;
+        const float oy = ay ? ay[i] : 0.0f;
+        const float dx = offx ? offx[i] : 0.0f;
+        const float dy = offy ? offy[i] : 0.0f;
+        const float by = bdy ? bdy[i] : 0.0f;
+        for (int j = 0; j < n; j++) {
+            g_glyph_xy[j * 3] = (float)(ox + (wp[j * 3] + dx) * sc);
+            g_glyph_xy[j * 3 + 1] = (float)(oy - (wp[j * 3 + 1] + dy + by) * sc);
+            g_glyph_xy[j * 3 + 2] = 0.0f;
+        }
         int nf = fill_n ? fill_n[i] : 1;
         if (nf <= 0) continue;
-        /* The fill colour exactly as the Python side resolves it: one stop is
-           the colour, several are averaged (a sheen gradient), and the alpha
-           is the LARGEST stop so a faded fill still fades. */
+        /* Fill colour as Python resolves it: one stop is the colour, several
+           are averaged, alpha is the largest stop. */
         const double *f0 = fill_rows[i];
         double fr = 0.0, fg = 0.0, fb = 0.0, fa = 0.0;
         if (nf == 1) {
@@ -184,11 +207,8 @@ RTM_EXPORT void AddBezierRun(
         int sri = (int)nearbyint(sr * 255.0);
         int sgi = (int)nearbyint(sg * 255.0);
         int sbi = (int)nearbyint(sb * 255.0);
-        /* show_stroke = 0 (an outline is a strip walk of its own), show_fill =
-           1, progress complete, second gradient stop equal to the first: the
-           exact arguments the direct call site passes for a batched glyph. */
-        AddBezierPath((const float *)pointers[i], counts[i],
-                      sri, sgi, sbi, stroke_width ? stroke_width[i] : 0.0f,
+        AddBezierPath(g_glyph_xy, n,
+                      sri, sgi, sbi, 0.0f,
                       fri, fgi, fbi, (float)fa,
                       1.0f, 0, 1, alpha ? alpha[i] : 1.0f,
                       fri, fgi, fbi, 0.0f, 0.0f, 0.0f, 0.0f);
