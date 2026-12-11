@@ -10,6 +10,23 @@
 
 ---
 
+## Output format
+
+Every **px value in this file** (title 72, body 36-48, minimum 24, stroke 2) is
+calibrated at **1080p** (1920x1080, frame height 1080 px). When a scene renders
+at another resolution these values scale with the frame height, `px * h / 1080`.
+The code already does this: `StrokeMixin._stroke_width` multiplies by
+`h / unit_frame_height`.
+
+So the "minimum 24 px" legibility floor is really **2.2 % of the frame height**:
+48 px at 4K (2160 px tall) and 16 px at 720p (720 px tall).
+
+Frame rate does not affect sizes, only the time grid and the bitrate. At the same
+CRF a 30 fps file is about 60-70 % of the 60 fps file, with slightly higher
+subjective quality.
+
+---
+
 ## 1. Canvas
 
 | Parameter | Current value |

@@ -1,8 +1,8 @@
 # Plan: more output sizes and frame rates
 
-Status: **proposal**, nothing implemented. Written 2026-12-12 after auditing where
-the 1920x1080@60 assumption actually lives. Covers **two axes**: output
-resolution and frame rate.
+Status: **decided** (policy finalized; nothing implemented). Written 2026-12-12
+after auditing where the 1920x1080@60 assumption actually lives. Covers **two
+axes**: output resolution and frame rate.
 
 ## 1. Where the assumption lives today
 
@@ -32,15 +32,33 @@ resolution and frame rate.
 | macOS VT | the VideoToolbox path builds its own timebase | `recording.py`, `vt_record.m` |
 | preview / wait popup | scrub step and popup timing assume 60 | `preview.py`, `render_wait.py` |
 
-## 2. Policy (proposed, per your "a few values, error only on absurd")
+## 2. Policy (decided, per your "a few values, error only on absurd")
 
 Both axes accept a **range** and warn (never silently rewrite) outside the
 **tested** set:
 
-| axis | accepted | warn, still honoured | error |
-| --- | --- | --- | --- |
-| resolution | even `W,H`, `320 <= W,H <= 7680`, `W*H <= 33.2 M` (8K) | any accepted size outside the matrix in §5 | odd dimension, < 320, > 7680, > 8K area |
-| frame rate | integer `1 <= fps <= 240` | `fps` outside `{24, 25, 30, 48, 50, 60, 120}` | non-integer, < 1, > 240 |
+### A -- guaranteed (in the baseline matrix)
+
+| spec | use |
+| --- | --- |
+| 1920x1080 @ 60 | the only one supported today; must stay byte-identical |
+| 1280x720 @ 60 | draft / preview |
+| 2560x1440 @ 60 | 2K |
+| 3840x2160 @ 30 | 4K (@60 exceeds a laptop iGPU's readback + x264) |
+| 1280x960 @ 60 | 4:3 |
+| 1080x1080 @ 60 | 1:1 |
+| 1080x1920 @ 60 | portrait |
+| 1920x1080 @ 24/25/30/50/120 | frame-rate axis |
+
+### B -- accepted with a warning
+
+Any even `W, H` such that `320 <= W,H <= 7680` and area `<= 33.2 M`; any integer
+`1 <= fps <= 240`.
+
+### C -- error
+
+Odd side (yuv420p needs even dimensions), any side < 320, > 7680, area > 8K,
+non-integer fps / < 1 / > 240.
 
 Overrides: `MLWindow(w, h, fps=...)`, `frame_server(fps=...)`,
 `fast_record_scene(fps=...)`, and the env defaults `RTM_RESOLUTION=WxH` /
@@ -196,12 +214,12 @@ Scenes: the four bench rows, plus `parity` against CE at each size, plus
 * Offscreen supersampling / render-at-2x-downscale.
 * Variable frame rate, non-integer fps.
 
-## 7. Decisions still needed
+## 7. Decided
 
-1. **The warn-list vs accept-all call**: §2 accepts a wide range and warns
-   outside the matrix. The alternative is a hard whitelist
-   (`{720p, 1080p, 1440p, 2160p} x {24, 25, 30, 50, 60, 120}`) that is cheaper
+1. **Wide range + warning, not a hard whitelist**: §2 accepts a wide range and
+   warns outside the guaranteed matrix. A hard whitelist
+   (`{720p, 1080p, 1440p, 2160p} x {24, 25, 30, 50, 60, 120}`) would be cheaper
    to guarantee but refuses legitimate asks like 1080x1080.
-2. **Does the visible window have to match the output?** Proposal: yes (today).
-   Decoupling needs an offscreen target and is a separate plan.
-3. **Style spec**: confirm the px values are "at 1080p, scale with `h`".
+2. **The visible window matches the output**: yes (as today). Decoupling needs
+   an offscreen target and is a separate plan.
+3. **Style spec**: the px values are "at 1080p, scale with `h`".
