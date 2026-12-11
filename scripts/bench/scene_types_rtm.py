@@ -113,9 +113,11 @@ def render_rtm(cls, name):
         jobs = jobs_env if jobs_env == "auto" else int(jobs_env)
     crf = os.environ.get("RTM_CRF")
     crf = int(crf) if crf else None
+    preset = os.environ.get("RTM_PRESET") or None
     t0 = time.time()
     fast_record_scene(cls, os.path.join(OUT, name + ".mp4"), overwrite=True,
-                      cleanup=False, verbose=False, jobs=jobs, crf=crf)
+                      cleanup=False, verbose=False, jobs=jobs, crf=crf,
+                      preset=preset)
     dt = time.time() - t0
     print("[rtm] %-8s %.2f s  (%.0f ms/frame, %.0f frames)" % (name, dt, dt / (SECONDS * 60) * 1000, SECONDS * 60))
     return dt
