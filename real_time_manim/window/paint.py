@@ -165,13 +165,30 @@ class PaintMixin:
     _LEAF_CHECKS = ("_batch_line_ok", "_batch_circle_ok", "_batch_quad_ok",
                     "_batch_dot_ok", "_batch_square_ok", "_batch_arrow_ok")
 
-    @_memo_per_sync
     def _leaf_kind(self, mob):
-        """0 line / 1 circle / 2 quad / 3 dot / 4 square / 5 arrow, -1 none."""
-        for kind, name in enumerate(self._LEAF_CHECKS):
+        """0 line / 1 circle / 2 quad / 3 dot / 4 square / 5 arrow, -1 none.
+
+        Asked twice per leaf per frame by the batching walk (the current root
+        and every run candidate), so the answer is stamped on the mobject with
+        this sync's token: a dict lookup and an identity compare instead of the
+        tuple-keyed memo in `_batch_ok_cache`, which was ~0.7 us a call (1.1 ms
+        of an 800-circle frame).  Nothing in one sync can change the answer --
+        the predicates are pure -- and a new sync stamps a new token.
+        """
+        serial = self.__dict__.get('_paint_serial')
+        d = mob.__dict__
+        if serial is not None:
+            cached = d.get('_rtm_leaf_kind')
+            if cached is not None and cached[0] is serial:
+                return cached[1]
+        kind = -1
+        for i, name in enumerate(self._LEAF_CHECKS):
             if getattr(self, name)(mob):
-                return kind
-        return -1
+                kind = i
+                break
+        if serial is not None:
+            d['_rtm_leaf_kind'] = (serial, kind)
+        return kind
 
 
     def _root_paint(self, cam, roots, idx, mob, angle, fixed_ids, cam_images,

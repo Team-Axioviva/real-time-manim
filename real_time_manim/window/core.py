@@ -1014,6 +1014,10 @@ class CoreMixin:
         # PaintMixin's memo reads this dict, so every sync starts with an
         # empty classification cache.  See ``_memo_per_sync``.
         self._batch_ok_cache = {}
+        # Identity token for this sync: a leaf's cached kind is only valid while
+        # the token it was stamped with is still the current one.  An object is
+        # used rather than a counter because identity cannot be recycled.
+        self._paint_serial = object()
         # Phase 5: publish this frame's camera viewport (None for a plain Camera,
         # so non-camera scenes keep the fixed default frame).
         from real_time_manim.camera_state import set_viewport_from_scene
