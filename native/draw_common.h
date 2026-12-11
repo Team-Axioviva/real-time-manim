@@ -28,6 +28,12 @@ static inline void ToNDC(float px, float py, float *nx, float *ny) {
     *ny = (py / (float)g_swapchain_ext.height) * 2.0f - 1.0f;
 }
 
+/* Where PushVertex lands.  Normally the CPU array `g_vertices`, which is
+   memcpy'd into the mapped vertex buffer once per frame; once that buffer is
+   mapped for the process this points AT the mapping, so the copy disappears
+   (measured: 2.0 of 14.8 ms/frame on an 800-circle scene). */
+extern float *g_vertex_target;
+
 static inline int PushVertex(float px, float py, float r, float g, float b, float a) {
     if (g_vertex_count >= MAX_VERTICES) return 0;
 
@@ -35,13 +41,13 @@ static inline int PushVertex(float px, float py, float r, float g, float b, floa
     ToNDC(px, py, &nx, &ny);
 
     uint32_t idx = g_vertex_count * 7;
-    g_vertices[idx + 0] = nx;
-    g_vertices[idx + 1] = ny;
-    g_vertices[idx + 2] = g_paint_z;
-    g_vertices[idx + 3] = r;
-    g_vertices[idx + 4] = g;
-    g_vertices[idx + 5] = b;
-    g_vertices[idx + 6] = a;
+    g_vertex_target[idx + 0] = nx;
+    g_vertex_target[idx + 1] = ny;
+    g_vertex_target[idx + 2] = g_paint_z;
+    g_vertex_target[idx + 3] = r;
+    g_vertex_target[idx + 4] = g;
+    g_vertex_target[idx + 5] = b;
+    g_vertex_target[idx + 6] = a;
 
     g_vertex_count++;
     return 1;

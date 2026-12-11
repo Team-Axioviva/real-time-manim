@@ -59,6 +59,7 @@ void Render_SetBackgroundColor(float r, float g, float b) {
 }
 
 float g_vertices[MAX_VERTICES * 7];
+float *g_vertex_target = g_vertices;
 uint32_t g_vertex_count = 0;
 
 /* Depth of the paint unit being submitted/replayed (see draw_common.h). */
@@ -99,7 +100,12 @@ void Render_DrawScene(const Rect* rects, int rect_count,
                       const PointObj* points, int point_count,
                       const DrawCmd* cmds, int cmd_count) {
 
-    g_vertex_count = 0;
+    /* Writing straight into the mapped vertex buffer: the previous frame's
+       GPU work still reads those bytes, so wait BEFORE the first PushVertex.
+       With the CPU array (mapping unavailable) the wait stays in
+       update_vertex_buffer, where it always was. */
+    if (g_vertex_target != g_vertices) Render_WaitAllInFlight();
+    g_vertex_count = 0;
     Tex_BeginFrame();
 
     for (int i = 0; i < cmd_count; i++) {

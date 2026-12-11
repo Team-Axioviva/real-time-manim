@@ -668,7 +668,9 @@ RTM_EXPORT unsigned int RtmTest_VertexCount(void) {
 
 RTM_EXPORT int RtmTest_ReadVertex(int index, float *out6) {
     if (index < 0 || (uint32_t)index >= g_vertex_count || out6 == NULL) return 0;
-    const float *v = &g_vertices[(uint32_t)index * 7];
+    /* Read where PushVertex actually wrote: the CPU array, or the mapped
+       vertex buffer once the renderer has one (see g_vertex_target). */
+    const float *v = &g_vertex_target[(uint32_t)index * 7];
     out6[0] = v[0];
     out6[1] = v[1];
     out6[2] = v[3];
