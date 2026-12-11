@@ -167,3 +167,19 @@ this machine run RTM at all" in a minute.
    `_StubWindow`; if it asserts what was submitted, swap in `_Recorder`.
 3. Write the docstring as *report → cause → fix*; future readers debug from it.
 4. If it guards a pixel-level property, say which baseline it must preserve.
+5. **Never `import` a helper by bare name if the suite has two of them.** Three
+   suites carry a `run.py` (studio / stress / leak); `import run` returns
+   whichever was imported first, so `test_studio_manifest.py` got the *stress*
+   runner and lost `resolve_scene` -- green when run alone, red in the full
+   suite. Load it by path under a suite-specific name instead:
+
+   ```python
+   spec = importlib.util.spec_from_file_location("studio_run", path)
+   module = importlib.util.module_from_spec(spec)
+   spec.loader.exec_module(module)
+   ```
+
+   The same trap applies to any helper a test puts on `sys.path`
+   (`manifest.py`, `metrics.py`, `profiles.py`, `probe.py` are all unique today,
+   and must stay that way). When adding a helper, check
+   `ls tests/**/*.py | xargs -n1 basename | sort | uniq -d` first.
