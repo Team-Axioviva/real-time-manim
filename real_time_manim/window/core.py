@@ -291,6 +291,27 @@ class CoreMixin:
             ]
         self._classify_circles = _classify
 
+        _bezier_run = getattr(self.dll, "AddBezierRun", None)
+        if _bezier_run is not None:
+            _bezier_run.restype = None
+            _bezier_run.argtypes = [
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_void_p),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),   # stroke rgb
+                ctypes.POINTER(ctypes.c_int),   # fill rgb
+                ctypes.POINTER(ctypes.c_float),  # stroke width
+                ctypes.POINTER(ctypes.c_float),  # fill opacity
+                ctypes.POINTER(ctypes.c_float),  # progress
+                ctypes.POINTER(ctypes.c_float),  # alpha
+            ]
+        self._add_bezier_run = _bezier_run
+        #: The DLL object the bindings above were made against.  The glyph-run
+        #: batch is only used while `self.dll` is still that object, so a
+        #: swapped-in recorder (the replay cache, the tests) keeps seeing the
+        #: per-glyph `AddBezierPath` calls it expects.
+        self._native_dll = self.dll
+
         _circle_run = getattr(self.dll, "AddCircleRun", None)
         if _circle_run is not None:
             _circle_run.restype = ctypes.c_int

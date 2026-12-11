@@ -128,7 +128,50 @@ RTM_EXPORT void AddBezierPath(
     /* Keep this path at its submission position instead of in a trailing
        flush, so the next mobject's fill can cover it. */
     DrawCmd_Push(CMD_BEZIER, cmd_index);
+}
+
+/* Emit a run of FILL-ONLY bezier paths in one crossing.
+ *
+ * A text root sends its glyphs one at a time: each is one `AddBezierPath` and
+ * the Python side around it (colour resolution, projection, the ctypes
+ * argument marshalling) measures ~34 us of a 4 s text clip's 10.6 ms/frame.
+ * The colour work stays in Python; this collapses the per-glyph ABI crossing
+ * and the ctypes boxing into one call, in the same order, with the same
+ * parameters `AddBezierPath` would have received.
+ *
+ * `pointers[i]` points at `counts[i]` screen-space points (stride 3, float),
+ * so the caller's per-glyph arrays are read in place -- nothing is copied.
+ */
+RTM_EXPORT void AddBezierRun(
+    int count, const void *const *pointers, const int *counts,
+    const int *stroke_rgb, const int *fill_rgb,
+    const float *stroke_width, const float *fill_opacity,
+    const float *progress, const float *alpha)
+{
+    if (count <= 0 || pointers == NULL || counts == NULL) return;
+    for (int i = 0; i < count; i++) {
+        if (pointers[i] == NULL) continue;
+        int sr = stroke_rgb ? stroke_rgb[i * 3] : 255;
+        int sg = stroke_rgb ? stroke_rgb[i * 3 + 1] : 255;
+        int sb = stroke_rgb ? stroke_rgb[i * 3 + 2] : 255;
+        int fr = fill_rgb ? fill_rgb[i * 3] : 255;
+        int fg = fill_rgb ? fill_rgb[i * 3 + 1] : 255;
+        int fb = fill_rgb ? fill_rgb[i * 3 + 2] : 255;
+        /* The exact arguments the direct call site passes: show_stroke = 0
+           (an outline would be its own strip walk), show_fill = 1, and the
+           second gradient stop equal to the first.  Stroke colour, stroke
+           width, fill opacity, progress and animation alpha are forwarded
+           unchanged -- native uses several of them even for a fill-only path,
+           and substituting constants moved pixels. */
+        AddBezierPath((const float *)pointers[i], counts[i],
+                      sr, sg, sb, stroke_width ? stroke_width[i] : 0.0f,
+                      fr, fg, fb, fill_opacity ? fill_opacity[i] : 1.0f,
+                      progress ? progress[i] : 1.0f, 0, 1,
+                      alpha ? alpha[i] : 1.0f,
+                      fr, fg, fb, 0.0f, 0.0f, 0.0f, 0.0f);
+    }
 }
+
 
 /* How far the control points sit from the chord p0->p3, in pixels: the
    "flatness" that `bezier_samples` turns into a sample count. */

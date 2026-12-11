@@ -49,6 +49,14 @@ RTM_EXPORT void AddEllipse(float x, float y, float rx, float ry, int r, int g, i
 RTM_EXPORT void AddPolygon(float x, float y, int r, int g, int b, int border_r, int border_g, int border_b, float border_width, int vert_count, const float* verts, float stroke_progress, float alpha, int close_path);
 RTM_EXPORT void AddDashedLine(float x1, float y1, float x2, float y2, int width, int r, int g, int b, float dash_length, float gap_length, float alpha);
 RTM_EXPORT void AddPoint(float x, float y, int r, int g, int b, float alpha, float radius);
+// Emit a run of fill-only bezier paths (one AddBezierPath each, same
+// order).  pointers[i] -> counts[i] screen-space points, stride 3.
+RTM_EXPORT void AddBezierRun(
+    int count, const void *const *pointers, const int *counts,
+    const int *stroke_rgb, const int *fill_rgb,
+    const float *stroke_width, const float *fill_opacity,
+    const float *progress, const float *alpha);
+
 RTM_EXPORT void AddBezierPath(const float *points, int num_points, int sr, int sg, int sb, float stroke_width, int fr, int fg, int fb, float fill_opacity, float progress, int show_stroke, int show_fill, float alpha, int fr2, int fg2, int fb2, float gx1, float gy1, float gx2, float gy2);
 // Textured quad: ``rgba`` (w*h*4 bytes) is uploaded once under ``token`` and
 // reused for later frames; ``xy8`` holds the four corners in window pixels, in
