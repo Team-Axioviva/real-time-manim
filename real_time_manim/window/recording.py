@@ -502,6 +502,20 @@ class RecordingMixin:
         self._pin_capture_drawable()
         w, h = self.win_w, self.win_h
 
+        # A window manager may hand back a different drawable size than the one
+        # we asked for -- a tiling WM ignores the request outright (measured
+        # 1419x1713 for a 1920x1080 window).  The fast pipe is told one exact
+        # ``-video_size``, so record at the drawable's real size and let ffmpeg
+        # scale it to the requested output, exactly like the live recorder's
+        # ``scale=`` filter.  Without this every readback failed the size check,
+        # the encoder never got a frame, and the mp4 came out 0 bytes (#164).
+        out_w, out_h = w, h
+        cap_w, cap_h = self._capture_extent()
+        video_filter = None
+        if (cap_w, cap_h) != (out_w, out_h):
+            video_filter = "scale=%d:%d:flags=lanczos,setsar=1" % (out_w, out_h)
+            w, h = cap_w, cap_h
+
         # Hide window for faster rendering (no compositing)
         if hidden and sys.platform == "win32":
             # `as _wintypes`: a bare `import ctypes.wintypes` would bind the
@@ -520,64 +534,144 @@ class RecordingMixin:
             # recorder asks for a PIPE segment instead, so a worker streams its
             # own window straight to its mp4 (no BMP round trip).
             # BMP mode: each frame saved via SaveScreenshot (no pipe overhead)
+            if (cap_w, cap_h) != (out_w, out_h):
+                # Segment mode hands raw BMPs to the caller; rescaling them
+                # behind their back would be worse than refusing.
+                raise RuntimeError(
+                    "BMP segment export needs the drawable to match the "
+                    "requested %dx%d, but the window manager gave %dx%d; "
+                    "close the window or record with hidden=True"
+                    % (out_w, out_h, cap_w, cap_h))
             os.makedirs(self._fast_record_path, exist_ok=True)
             self._fast_record_pipe_mode = False
             print(f"[FastRecord] BMP mode {segment} -> {path}/")
-        elif self._start_vt_record(w, h, fps, hidden):
+        elif self._start_vt_record(out_w, out_h, fps, hidden):
             # macOS media engine: the frame never reaches the CPU.  This is the
             # macOS default; `RTM_MAC_VT=0` falls back to the x264 pipe below.
             pass
         else:
-            # Pipe mode: SaveScreenshot → parse BMP → pipe BGR to ffmpeg
-            check_pipe_destination(self._fast_record_path)
-            require_ffmpeg("ffmpeg", "record %r" % self._fast_record_path)
-            self._fast_record_pipe_mode = True
-            self._fast_w = w
-            self._fast_h = h
-            self._fast_row_size = w * 3
-            self._fast_row_padded = ((w * 3 + 3) // 4) * 4
-            # Newer DLLs hand back the raw BGRA framebuffer with no per-pixel
-            # conversion (`SaveScreenshotRawBGRA`); ffmpeg eats bgra directly and
-            # drops the alpha, so the per-pixel BGRA->BGR loop disappears.  The
-            # BMP route stays as the fallback for a DLL without that export (and
-            # for macOS).  The bare `raw_bgra` alias is what
-            # the binding checker can see, hence the explicit argtypes.
-            raw_bgra = getattr(self.dll, "SaveScreenshotRawBGRA", None)
-            if raw_bgra is not None:
-                raw_bgra.restype = ctypes.c_int
-                raw_bgra.argtypes = [
-                    ctypes.POINTER(ctypes.c_ubyte), ctypes.c_int,
-                    ctypes.POINTER(ctypes.c_int)]
-            self._fast_raw_bgra = raw_bgra
-            # And the ring-slot reader, which lets the record loop read frame k
-            # only after frame k+1 was submitted -- hiding the GPU fence wait
-            # (~2 ms of an ~8 ms frame).  Same bare-alias form as above.
-            slot_bgra = getattr(self.dll, "SaveScreenshotSlotBGRA", None)
-            if slot_bgra is not None:
-                slot_bgra.restype = ctypes.c_int
-                slot_bgra.argtypes = [
-                    ctypes.c_int, ctypes.POINTER(ctypes.c_ubyte),
-                    ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
-            self._fast_slot_bgra = slot_bgra
-            pix_fmt = "bgra" if self._fast_raw_bgra else "bgr24"
-            ffmpeg_cmd = fast_pipe_ffmpeg_args(w, h, fps, pix_fmt,
-                                               self._fast_record_path,
-                                               **self._encoder_kwargs())
-            self._ffmpeg_log = capture()
+            self._open_fast_pipe(w, h, fps, video_filter)
+
+    def _open_fast_pipe(self, w, h, fps, video_filter=None):
+        """Start (or restart) the x264 pipe at ``w x h`` raw pixels per frame.
+
+        ``w``/``h`` are the *capture* size.  When the window manager gave the
+        window a different size than requested, the caller passes the drawable
+        size here and a ``scale=`` filter for the requested output (issue
+        #164: the pipe used to be told the requested size, every readback
+        failed the size check, and the mp4 came out 0 bytes).
+        """
+        # Pipe mode: SaveScreenshot → parse BMP → pipe BGR to ffmpeg
+        check_pipe_destination(self._fast_record_path)
+        require_ffmpeg("ffmpeg", "record %r" % self._fast_record_path)
+        self._fast_record_pipe_mode = True
+        self._fast_frames_written = 0
+        self._fast_w = w
+        self._fast_h = h
+        self._fast_row_size = w * 3
+        self._fast_row_padded = ((w * 3 + 3) // 4) * 4
+        # Newer DLLs hand back the raw BGRA framebuffer with no per-pixel
+        # conversion (`SaveScreenshotRawBGRA`); ffmpeg eats bgra directly and
+        # drops the alpha, so the per-pixel BGRA->BGR loop disappears.  The
+        # BMP route stays as the fallback for a DLL without that export (and
+        # for macOS).  The bare `raw_bgra` alias is what
+        # the binding checker can see, hence the explicit argtypes.
+        raw_bgra = getattr(self.dll, "SaveScreenshotRawBGRA", None)
+        if raw_bgra is not None:
+            raw_bgra.restype = ctypes.c_int
+            raw_bgra.argtypes = [
+                ctypes.POINTER(ctypes.c_ubyte), ctypes.c_int,
+                ctypes.POINTER(ctypes.c_int)]
+        self._fast_raw_bgra = raw_bgra
+        # And the ring-slot reader, which lets the record loop read frame k
+        # only after frame k+1 was submitted -- hiding the GPU fence wait
+        # (~2 ms of an ~8 ms frame).  Same bare-alias form as above.
+        slot_bgra = getattr(self.dll, "SaveScreenshotSlotBGRA", None)
+        if slot_bgra is not None:
+            slot_bgra.restype = ctypes.c_int
+            slot_bgra.argtypes = [
+                ctypes.c_int, ctypes.POINTER(ctypes.c_ubyte),
+                ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+        self._fast_slot_bgra = slot_bgra
+        pix_fmt = "bgra" if self._fast_raw_bgra else "bgr24"
+        ffmpeg_cmd = fast_pipe_ffmpeg_args(w, h, fps, pix_fmt,
+                                           self._fast_record_path,
+                                           video_filter=video_filter,
+                                           **self._encoder_kwargs())
+        self._ffmpeg_log = capture()
+        try:
+            self._ffmpeg = subprocess.Popen(
+                ffmpeg_cmd, stdin=subprocess.PIPE, stderr=self._ffmpeg_log)
+        except FileNotFoundError:
+            self._ffmpeg_log.close()
+            self._ffmpeg_log = None
+            raise
+        self._fast_tmp_bmp = os.path.join(tempfile.gettempdir(),
+            f"manim_fast_{os.getpid()}_{id(self)}.bmp")
+        # A record must not be paced by the display (see _set_unpaced).
+        self._set_unpaced(True)
+        if self._no_present_enabled(getattr(self, "hidden", False)):
+            self._set_no_present(True)
+        if video_filter:
+            print(f"[FastRecord] Pipe: drawable {w}x{h} -> "
+                  f"{self.output_w}x{self.output_h} @ {fps} fps ({pix_fmt}) "
+                  f"-> {self._fast_record_path}")
+        else:
+            print(f"[FastRecord] Pipe: {w}x{h} @ {fps} fps ({pix_fmt}) "
+                  f"-> {self._fast_record_path}")
+
+    def _align_fast_capture_size(self):
+        """Re-open the pipe when the drawable turns out to be another size.
+
+        ``Vulkan_GetReadbackSize`` reports the requested size until the first
+        present, so ``enable_fast_record`` cannot know that a tiling window
+        manager resized the window (measured 1419x1713 for 1920x1080).  Once
+        the real size is known -- before any frame was written -- restart the
+        encoder at that size with a ``scale=`` filter to the requested output.
+        Returns False when the size changed after frames were already piped:
+        ``-video_size`` cannot change mid-stream, so those frames are dropped
+        rather than sheared.
+        """
+        if not getattr(self, "_fast_record_pipe_mode", False):
+            return True
+        extent = self._capture_extent()
+        if extent == (self._fast_w, self._fast_h):
+            return True
+        if getattr(self, "_fast_frames_written", 0):
+            return False
+        out_w = int(getattr(self, "output_w", extent[0]))
+        out_h = int(getattr(self, "output_h", extent[1]))
+        video_filter = None
+        if extent != (out_w, out_h):
+            video_filter = "scale=%d:%d:flags=lanczos,setsar=1" % (out_w, out_h)
+        self._fast_raw_buf = None
+        self._close_fast_pipe()
+        self._open_fast_pipe(extent[0], extent[1],
+                             getattr(self, "_fast_record_fps", 60),
+                             video_filter)
+        return True
+
+    def _close_fast_pipe(self):
+        """Stop the encoder without finishing the file (re-open path only)."""
+        proc = getattr(self, "_ffmpeg", None)
+        log = getattr(self, "_ffmpeg_log", None)
+        self._ffmpeg = None
+        self._ffmpeg_log = None
+        if proc is not None:
             try:
-                self._ffmpeg = subprocess.Popen(
-                    ffmpeg_cmd, stdin=subprocess.PIPE, stderr=self._ffmpeg_log)
-            except FileNotFoundError:
-                self._ffmpeg_log.close()
-                self._ffmpeg_log = None
-                raise
-            self._fast_tmp_bmp = os.path.join(tempfile.gettempdir(),
-                f"manim_fast_{os.getpid()}_{id(self)}.bmp")
-            # A record must not be paced by the display (see _set_unpaced).
-            self._set_unpaced(True)
-            if self._no_present_enabled(hidden):
-                self._set_no_present(True)
-            print(f"[FastRecord] Pipe: {w}x{h} @ {fps} fps ({pix_fmt}) -> {path}")
+                if proc.stdin is not None:
+                    proc.stdin.close()
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+        if log is not None:
+            try:
+                log.close()
+            except Exception:
+                pass
 
     @staticmethod
     def _no_present_enabled(hidden):
@@ -883,6 +977,7 @@ class RecordingMixin:
                    (" ffmpeg said: " + detail) if detail else "")
             ) from exc
         if own_pipe:
+            self._fast_frames_written = getattr(self, "_fast_frames_written", 0) + 1
             self._note_fast_pipe_write(time.perf_counter() - started)
 
     def _note_fast_pipe_write(self, seconds):
@@ -928,6 +1023,8 @@ class RecordingMixin:
         native/readback_common.c) precisely so the newer frame's copy cannot
         land on pixels nobody has read yet.
         """
+        if not self._align_fast_capture_size():
+            return None
         prev = self._fast_slot_pending
         wrote = None
         if prev is not None:
@@ -1001,6 +1098,8 @@ class RecordingMixin:
         return self._read_bmp_bytes()
 
     def _capture_raw_bgra_to_pipe(self):
+        if not self._align_fast_capture_size():
+            return None
         data = self._read_raw_bgra_bytes()
         if data is None:
             return None
@@ -1056,6 +1155,8 @@ class RecordingMixin:
 
     def _capture_bmp_to_pipe(self):
         """SaveScreenshot → parse BMP → pipe tightly packed BGR to ffmpeg."""
+        if not self._align_fast_capture_size():
+            return None
         packed = self._read_bmp_bytes()
         if packed is None:
             return None
@@ -1156,6 +1257,26 @@ class RecordingMixin:
                 % (self._fast_record_path, failure,
                    (" ffmpeg said: " + detail) if detail else "")
             )
+
+    def _capture_extent(self):
+        """The drawable size the readback will hand back, or ``(win_w, win_h)``.
+
+        The window manager has the last word on a visible window, so the size
+        the renderer draws into is not necessarily the size the caller asked
+        for.  Asking the native side (rather than trusting ``win_w/win_h``) is
+        what lets :meth:`enable_fast_record` record at the real size and scale
+        it back to the requested one.
+        """
+        fn = getattr(self.dll, "Vulkan_GetReadbackSize", None)
+        if fn is None:
+            return int(self.win_w), int(self.win_h)
+        fn.restype = ctypes.c_int
+        fn.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        w = ctypes.c_int(0)
+        h = ctypes.c_int(0)
+        if fn(ctypes.byref(w), ctypes.byref(h)) and w.value > 0 and h.value > 0:
+            return int(w.value), int(h.value)
+        return int(self.win_w), int(self.win_h)
 
     def _pin_capture_drawable(self):
         """Render the visible window at exactly the requested output size.
