@@ -109,7 +109,7 @@ Workers write `add_sound` cues and `play(subcaption=...)` entries to `.sounds.js
 
 - one `MLWindow` per process; parallelism means multiple processes, not multiple windows.
 - workers with `jobs=N` do not run each animation's `finish()` / `clean_up_from_scene()`; if your scene depends on those side effects, use `jobs=None`.
-- fast record is fixed at 60 fps and always 1920×1080.
+- fast record honours the requested `width=`/`height=`/`fps=`; the defaults are 1920×1080 at 60 fps.
 - `cleanup=True` removes only this run's temporary output, never the `media/Tex` / `media/texts` caches.
 
 ## Key files

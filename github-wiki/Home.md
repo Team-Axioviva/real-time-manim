@@ -43,7 +43,7 @@ swapchain → present / readback → ffmpeg / PNG
 ## Key facts
 
 - **The data model is ManimCE**: RTM calls `setup()` / `construct()` / `tear_down()` and never drives `Scene.render()`.
-- **Output is fixed at 1920×1080@60**, with one `MLWindow` per process.
+- **Output defaults to 1920×1080@60** and is configurable (any even 320–7680 px side, area ≤ 33.2 Mpx, integer 1–240 fps), with one `MLWindow` per process.
 - **Scenes are addressable**: `FrameServer` runs `construct()` once, then `render_frame(t)` is O(1).
 - **Recording shares the render path**: `fast_record_scene` simply feeds readback pixels to ffmpeg.
 - **The source is the documentation**: each chapter ends with the files that matter; when in doubt, read the code.

@@ -26,7 +26,7 @@ After reading the file once, these are the behaviours it has — before opening 
 1. **Import order** — `import real_time_manim` first; `import manim` silently replaces the bundled copy.
 2. **No CLI** — the entry points are functions: `fast_record_scene`, `record_scene`, `FrameServer`, `FramePreview`, `MLWindow`, `Timeline`.
 3. **The scene shape** — `MLWindow(...)` → `win.scene = self` → `win.play(...)` → `win.close()`; the last two are mandatory, `atexit` is only a fallback.
-4. **Output is fixed** at 1920×1080 @ 60 fps; asking for anything else is corrected with a printed notice.
+4. **Output defaults to 1920×1080 @ 60 fps** and is configurable: pass `w`, `h` and `fps=` (or set `RTM_RESOLUTION`/`RTM_FPS`); an absurd value raises `OutputFormatError` naming the rule.
 5. **Two recorders with two contracts** — `fast_record_scene` is hidden and frame-exact; `record_scene` shows a window and samples wall-clock frames.
 6. **Stills are cheap** — `FrameServer.save_frame(t, path)` renders one instant in ~10 ms; `FramePreview` is for scrubbing, not exporting.
 7. **Math without LaTeX** — `MathTex` works through the bundled Typst path; `Tex` still needs a TeX install.
