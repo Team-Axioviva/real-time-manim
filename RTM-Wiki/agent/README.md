@@ -137,6 +137,7 @@ Two more RTM-specific behaviours worth knowing:
 
 | File | Covers | zh_CN source |
 | --- | --- | --- |
+| `debug.md` | **Looking at what you produced**: artifact per question (still / contact sheet / slider / `count_only` / `segment`), the slider as the default for motion, seek semantics, env-gated traces, parity metrics, the bisect loop, visual symptom catalogue | this repo's probes |
 | `setup.md` | **The machine before the scene**: install per platform, display/Xvfb, GPU pick, ffmpeg/encoders, fonts, math, env vars, caches, container recipe, setup symptom→fix | `00-新手入门/01-安装` |
 | `runtime.md` | Install, run, `MLWindow`, recording, arbitrary frames, Timeline | `00-新手入门/` |
 | `scene-camera.md` | Scene lifecycle, play/wait, add-to-screen, sections/audio, dedicated scenes, cameras, config | `01-场景与相机/` |
@@ -182,7 +183,8 @@ Conventions: **write everything in English**; keep identifiers/code/error string
    ffmpeg, fonts and the one-second probe that proves all four.
 2. **If the task is “make a video”, read `runbook.md` now and follow it in order.** It includes the scaffold and every threshold; the domain files are only needed when you replace the subject.
 3. Read the domain file for the task (see file map).
-4. For errors/edge behavior, read `gotchas.md`.
-5. For "how do I combine these", read `patterns.md`.
-6. Before recording a finished piece, read `filmcraft.md` (the reasons behind the runbook's numbers).
-7. For fuller prose / complete sample code, fall back to the matching `../zh_CN/` page (each entry gives a `see` path).
+4. When a frame is wrong, read `debug.md` (artifact per question, then the trace that names the layer).
+5. For errors/edge behavior, read `gotchas.md`.
+6. For "how do I combine these", read `patterns.md`.
+7. Before recording a finished piece, read `filmcraft.md` (the reasons behind the runbook's numbers).
+8. For fuller prose / complete sample code, fall back to the matching `../zh_CN/` page (each entry gives a `see` path).

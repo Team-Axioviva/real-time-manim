@@ -8,6 +8,7 @@
 - **Nothing is silently rewritten.** A legal but untested format prints one `[rtm] ... is outside the tested ...` line; an absurd one (odd side, <320, >7680, >8K area, non-integer/<1/>240 fps) raises `OutputFormatError` naming the rule (`real_time_manim/output_format.py`).
 - **ManimCE habits break.** No `manim` CLI; `win.play(...)` (one call = one parallel timeline); a bare `Mobject` cannot be played (wrap in `Create`/`FadeIn`/`Write`); `Scene.render()` is never called; `win.scene = self` and `win.close()` are required; one window per process.
 - **Math without LaTeX.** `MathTex`/`Typst`/`TypstMath` route to the in-process Typst backend (`pip install "real-time-manim[typst]"`); `Tex` still shells out to LaTeX.
+- **Review with the slider, not an MP4.** Motion questions go to `FramePreview(controls="slider")` (`python -m real_time_manim.preview module:Class --controls slider`): one scene build, frame-exact seeks. Stills (`FrameServer.save_frame` / `contact_sheet`) answer look questions in seconds; an MP4 answers only "does the whole thing play" and delivery.
 - **Recording.** `fast_record_scene` (hidden, fastest) vs `record_scene` (visible, real-time). A visible window is sized by the window manager and the recorder scales the real drawable back; sizes the screen cannot hold need `hidden=True`.
 - **Performance.** Hidden fast records bake each play's static roots into one texture (`RTM_NO_STATIC_LAYER=1` opts out); `jobs="auto"` only splits at >= 480 frames (~8 s), below that it is slower; native per-frame budgets scale with the surface (`native/rtm_budget.h`), so a dense Surface above 1080p no longer drops fills.
 - **Only 1080p60 is byte-checked.** `tests/output_baselines.py` freezes four 1920x1080@60 md5s; other sizes/rates are verified by the layout/parity matrices in `RESOLUTION_PLAN.md` §8.
@@ -22,6 +23,7 @@ Start with the agent-facing condensed reference (`RTM-Wiki/agent/README.md`) —
 
 - [Whole agent wiki in one file](llms-full.txt): `llms.txt` plus every `RTM-Wiki/agent/*.md`, concatenated in the same read order (~700 KB) — for a tool that can only fetch or paste one file; regenerate with `python scripts/make_llms_full.py`
 - [Agent wiki (start here)](RTM-Wiki/agent/README.md): condensed agent-facing reference: facts, constraints, entry points, file map, read order
+- [Debugging a film](RTM-Wiki/agent/debug.md): which artifact answers which question, stills and `contact_sheet`, the slider preview for motion, `count_only`/`segment` instead of re-rendering, the env-gated traces, parity numbers, the visual symptom catalogue
 - [Setup & first run](RTM-Wiki/agent/setup.md): install per platform, display/Xvfb, GPU pick, ffmpeg + encoders, fonts, math, env vars, caches, container recipe, setup symptom→fix, and a one-second probe that proves the machine works
 - [Output format contract (validator + tested matrix)](RESOLUTION_PLAN.md): the accepted range, why the warning, the aspect rule, and the measured verification matrix
 - [Runtime: install, MLWindow, recording, Timeline](RTM-Wiki/agent/runtime.md)

@@ -25,6 +25,7 @@ OUT = os.path.join(ROOT, "llms-full.txt")
 ORDER = (
     "README.md",
     "setup.md",
+    "debug.md",
     "runtime.md",
     "scene-camera.md",
     "patterns.md",

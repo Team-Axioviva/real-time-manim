@@ -19,6 +19,7 @@ import pytest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENT = os.path.join(REPO, "RTM-Wiki", "agent")
 SETUP = os.path.join(AGENT, "setup.md")
+DEBUG = os.path.join(AGENT, "debug.md")
 LLMS = os.path.join(REPO, "llms.txt")
 LLMS_FULL = os.path.join(REPO, "llms-full.txt")
 
@@ -210,3 +211,23 @@ def test_setup_triage_runs(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     for label in ("package", "native lib", "display", "ffmpeg"):
         assert label in proc.stdout, "triage printed no %r line" % label
+
+def test_debug_snippets_compile():
+    """Every Python block in the debugging page is real code."""
+    blocks = _python_blocks(DEBUG)
+    assert len(blocks) >= 3, "debug.md lost its stills / slider / parity snippets"
+    for index, block in enumerate(blocks):
+        compile(block, "debug.md block %d" % index, "exec")
+
+
+def test_debug_page_names_the_public_api():
+    """The names the page tells an agent to call must exist on the package."""
+    import real_time_manim as rtm
+
+    for name in ("FrameServer", "FramePreview", "contact_sheet"):
+        assert hasattr(rtm, name), "debug.md names real_time_manim.%s" % name
+    for method in ("save_frame", "save_frame_async", "export_frames", "frame_times",
+                   "flush", "close"):
+        assert hasattr(rtm.FrameServer, method), "FrameServer.%s" % method
+    for method in ("run", "close", "time_of", "frame_of"):
+        assert hasattr(rtm.FramePreview, method), "FramePreview.%s" % method
