@@ -34,6 +34,20 @@ The tests below pin each link of that chain so a *future* text-placement
 regression in RTM (pixel snapping, per-glyph rounding, a forked layout)
 fails loudly instead of hiding behind "font metric noise".
 
+Revision (this run): the premise above describes the **old, hand-written**
+twin.  ``tools/make_ce_twin.py`` now generates the ManimCE twin from the RTM
+page -- same class body, only the imports differ -- so the four "intentionally
+different" strings became identical.  Measured on the current artifacts every
+line lands within **0.006 px** of its CE counterpart, which is the stronger
+statement the ±3.8 px shift was standing in for.  The video test below asserts
+that equality and keeps the content-shift branch for a twin that is
+hand-written again; the A/B parts above are unaffected (they render text, not
+video).
+
+Two things that stopped these six cases from running anywhere were also
+fixed here: ``WIKI`` pointed at a hard-coded ``C:/Users/...`` path, and the
+frame decoder passed ``-vsync 0``, which ffmpeg 9 rejects outright.
+
 Pure Python + numpy + ffmpeg; no GPU, no window, no image inspection.
 """
 import functools
@@ -271,7 +285,12 @@ def test_text_send_path_applies_no_rounding():
 # --------------------------------------------------------------------------
 # checked-in artifacts: the measured shift pattern of the actual videos
 # --------------------------------------------------------------------------
-WIKI = "C:/Users/begin/Desktop/RTM-Wiki"
+#: The wiki tree that holds the two checked-in videos.  A hard-coded
+#: `C:/Users/...` path here made six tests skip on every machine but the
+#: author's -- including CI, where the in-repo manual *is* the same tree.
+WIKI = os.environ.get("RTM_WIKI") or os.path.join(REPO, "RTM-Wiki", "zh_CN")
+if not os.path.isdir(WIKI):                      # author's layout, kept as fallback
+    WIKI = "C:/Users/begin/Desktop/RTM-Wiki"
 RTM_MP4 = os.path.join(WIKI, "03-动画/通用/assets/RTM output/02-play与wait参数.mp4")
 CE_MP4 = os.path.join(WIKI, "03-动画/通用/assets/ManimCE output/02-play与wait参数-manimce.mp4")
 
@@ -288,7 +307,11 @@ def _video_frames(path):
     """Decode the frames of interest at native 1920x1080, cached per file."""
     sel = "+".join(f"eq(n\\,{i})" for i in VIDEO_FRAMES)
     cmd = ["ffmpeg", "-v", "error", "-i", path, "-vf", f"select={sel}",
-           "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+           # `-vsync` was removed in ffmpeg 9 ("Unrecognized option"); the
+           # repository's own video tooling (tools/wiki/wiki_diff.py) already
+           # uses the modern spelling, which ffmpeg >= 5.1 understands.
+           "-fps_mode", "passthrough",
+           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     size = 1080 * 1920 * 3
     frames = np.frombuffer(raw[:len(raw) // size * size], dtype=np.uint8)
@@ -334,24 +357,38 @@ def _best_shift(pa, pb, x0, x1, max_lag=14):
 
 
 @pytest.mark.skipif(not _VIDEO_OK,
-                    reason="ffmpeg or the wiki videos are not available")
+                    reason="needs ffmpeg and both wiki videos: the RTM output is tracked, "
+                           "the ManimCE twin is git-ignored (generate it with "
+                           "tools/make_ce_twin.py + its render, or copy it from a "
+                           "machine that has run tools/wiki_sweep.py)")
+#: Every row is now **identical content** on both sides: since
+#: ``tools/make_ce_twin.py`` generates the ManimCE twin from the RTM page
+#: (class body byte-for-byte), the old hand-written twin -- which spelled the
+#: same four lines with ``self.play`` -- no longer exists.  The ``expected``
+#: column stays because the ±content-shift branch below still guards a twin
+#: that is hand-written again.
 @pytest.mark.parametrize("frame_idx,y0,y1,x0,x1,label,expected", [
     # f130 (t=2.17s): title + l1 + l2 on screen, all frozen
-    (130, 284, 322, 250, 1750, "l2 identical control", 0.0),
-    (130, 210, 262, 400, 1700, "l1 shared tail", +1.0),
-    (130, 60, 150, 150, 1150, "title shared prefix", -1.0),
-    # f190 (t=3.17s): title still up; suffix after the win/self difference
-    (190, 60, 150, 1250, 1700, "title shared suffix", +1.0),
+    (130, 284, 322, 250, 1750, "l2 control line", 0.0),
+    (130, 210, 262, 400, 1700, "l1 line", 0.0),
+    (130, 60, 150, 150, 1150, "title prefix", 0.0),
+    # f190 (t=3.17s): title still up
+    (190, 60, 150, 1250, 1700, "title suffix", 0.0),
     # f225 (t=3.75s): l3 frozen between FadeIn and FadeOut
-    (225, 210, 262, 400, 1700, "l3 shared tail", +1.0),
+    (225, 210, 262, 400, 1700, "l3 line", 0.0),
     # f310 (t=5.17s): l4 frozen during Wait(1.2)
-    (310, 210, 280, 350, 1700, "l4 shared tail", +1.0),
+    (310, 210, 280, 350, 1700, "l4 line", 0.0),
 ])
 def test_checked_in_videos_show_only_the_content_shift(
         frame_idx, y0, y1, x0, x1, label, expected):
-    """On the actual wiki artifacts: identical text lands at the same x
-    (control), and the four intentionally-different lines are rigidly
-    displaced by ~3.8 px -- half the `win.`/`self` width delta."""
+    """Placement parity on the actual wiki artifacts.
+
+    The videos were rendered from *mechanically generated* twins -- the same
+    class body on both sides -- so every line must land at the same x to
+    within a fifth of a pixel.  When a twin is hand-written with different
+    strings instead, the same measurement must come out at ±3.8 px (half the
+    `win.`/`self` width delta) with that single rigid shift explaining most of
+    the residual; that branch is kept for such a twin."""
     rtm = _video_frames(RTM_MP4)
     ce = _video_frames(CE_MP4)
     if not (_is_frozen(rtm, frame_idx) and _is_frozen(ce, frame_idx)):
