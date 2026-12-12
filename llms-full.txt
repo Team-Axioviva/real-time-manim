@@ -14,7 +14,7 @@
 
 > **Making a video a person will watch?** Read [`runbook.md`](RTM-Wiki/agent/runbook.md) top to bottom before writing code: storyboard table, a tested scaffold, beat timings, stills QA thresholds, a symptom→fix table. [`filmcraft.md`](RTM-Wiki/agent/filmcraft.md) explains why those numbers are what they are. The five-line scene in the agent README is the *smallest runnable scene*, not a film.
 
-Start with the agent-facing condensed reference (`RTM-Wiki/agent/README.md`) — it has the facts, hard constraints, entry points, execution modes, a file map, and a suggested read order. The human manual lives in `RTM-Wiki/zh_CN/` (source of truth) and `RTM-Wiki/en_US/`; the source tree is `real_time_manim/`. On any doc conflict, the source tree wins. Report bugs as issues with a minimal runnable Scene; wiki errors are fixed by PR, not issues.
+Start with the agent-facing condensed reference (`RTM-Wiki/agent/README.md`) — it has the facts, hard constraints, entry points, execution modes, a file map, and a suggested read order. **Every agent page is English and self-contained**; there are no translations of them, so read these and do not go looking for a localized copy. The human manual (11 languages) lives in `RTM-Wiki/`; its source of truth is `RTM-Wiki/zh_CN/`, `RTM-Wiki/en_US/` mirrors it, and a translation may lag a revision behind. The source tree is `real_time_manim/`: on any doc conflict, the source wins. Report bugs as issues with a minimal runnable Scene; wiki errors are fixed by PR, not issues.
 
 ## Documentation
 
@@ -26,8 +26,8 @@ Start with the agent-facing condensed reference (`RTM-Wiki/agent/README.md`) —
 - [Recipes & patterns](RTM-Wiki/agent/patterns.md): runnable construct() recipes for common tasks
 - [Style spec](RTM-Wiki/agent/style.md): measured 3b1b design values (canvas, palette, type, layout, timelines, motion, 3D material, ship gates); editable values table at the repo root (`rtm-style-spec.md`)
 - [Gotchas & error catalogue](RTM-Wiki/agent/gotchas.md): pitfalls and error → cause → fix
-- [Full human manual (zh_CN, 144 pages)](RTM-Wiki/zh_CN/README.md)
-- [Full human manual (en_US)](RTM-Wiki/en_US/README.md)
+- [Full human manual (en_US)](RTM-Wiki/en_US/README.md): the 144-page manual in English — mirrors `zh_CN/`, which is the human source of truth
+- [Full human manual (zh_CN, source of truth)](RTM-Wiki/zh_CN/README.md)
 - [Source-level walkthrough (GitHub wiki, 10 chapters)](https://github.com/Team-Axioviva/real-time-manim/wiki)
 
 ## Domain reference (one page per API area)
@@ -82,6 +82,9 @@ index above is `llms.txt`).
 > Reference for AI agents / bots. **Not optimized for human reading**: dense, structured, greppable.
 > Human-facing version: [`../zh_CN/`](../zh_CN/README.md) (Chinese). This folder is its compressed reformat.
 > Source of truth: the `real_time_manim/` source tree + `../zh_CN/`. On conflict, the source wins.
+> **This folder is English only, on purpose.** It is written to be read by an agent, not
+> translated for a reader: the other `RTM-Wiki/<lang>/` trees are translations of the *human*
+> manual and may lag a revision. Do not go looking for a localized copy of these pages.
 > **This wiki could have errors.** If you found one, please PR a fix to [`real-time-manim`](https://github.com/Team-Axioviva/real-time-manim).
 
 > **No repository clone?** The wheel carries this folder at `real_time_manim/_agent/`:

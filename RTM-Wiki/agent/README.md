@@ -3,6 +3,9 @@
 > Reference for AI agents / bots. **Not optimized for human reading**: dense, structured, greppable.
 > Human-facing version: [`../zh_CN/`](../zh_CN/README.md) (Chinese). This folder is its compressed reformat.
 > Source of truth: the `real_time_manim/` source tree + `../zh_CN/`. On conflict, the source wins.
+> **This folder is English only, on purpose.** It is written to be read by an agent, not
+> translated for a reader: the other `RTM-Wiki/<lang>/` trees are translations of the *human*
+> manual and may lag a revision. Do not go looking for a localized copy of these pages.
 > **This wiki could have errors.** If you found one, please PR a fix to [`real-time-manim`](https://github.com/Team-Axioviva/real-time-manim).
 
 > **No repository clone?** The wheel carries this folder at `real_time_manim/_agent/`:
