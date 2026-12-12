@@ -920,15 +920,19 @@ class PlayMixin:
             ce_frame_count,
             evaluate_animation,
         )
-        # Live playback paces at the renderer's one supported rate, the same
-        # `FRAME_DURATION` `_play_legacy` sleeps on.  This used to be a bare
-        # `30`, so the timeline path ran a play at HALF the rate the legacy
-        # path -- and half the rate the class documents ("exactly ONE output
-        # format: 1920x1080 at 60 fps") -- which halved the frames a live play
-        # showed and made the two paths disagree about how long a given
-        # `run_time` took on screen.  Fast-record keeps its own configurable
-        # rate, since that is what the encoder was told.
-        fps = self._fast_record_fps if self._fast_record else TARGET_FPS
+        # The frame grid follows this window's own rate: fast-record uses the
+        # rate the encoder was told, live playback uses the window's `fps=`.
+        # This used to be a bare `30` on the timeline path, which ran a live
+        # play at HALF the rate the legacy path did.
+        #
+        # Live playback has to use the window rate, not the constant: the
+        # capture pipes one frame per rendered frame into an encoder told
+        # `fps`, so a 30 fps window that still rendered 60 fps produced 120
+        # frames for a 2 s scene and the mp4 ran 4 s (measured; i.e. every
+        # recording came out in slow motion).  Keeping the grid and the
+        # pacing on the same rate is what makes the two agree.
+        fps = (self._fast_record_fps if self._fast_record
+               else getattr(self, "fps", TARGET_FPS))
         dt = 1.0 / fps
         if anims is None:
             anims = [e.get("anim") for e in getattr(tl, "_entries", [])]
@@ -1372,8 +1376,12 @@ class PlayMixin:
         # so a FrameServer / parallel recording and a single-pass one produce
         # the same `.srt` and the same total duration.
         from real_time_manim.timeline import ce_frame_count
-        fps = (getattr(self, "_fast_record_fps", TARGET_FPS)
-               if getattr(self, "_fast_record", False) else TARGET_FPS)
+        # Same rate rule as `_run_timeline`: the schedule cursor advances by
+        # the frames the play actually produces, so a live 30 fps window must
+        # count on the 30 fps grid or every following play starts late.
+        fps = ((getattr(self, "_fast_record_fps", None)
+                if getattr(self, "_fast_record", False)
+                else getattr(self, "fps", None)) or TARGET_FPS)
         self._cursor += ce_frame_count(real, duration, fps) / float(fps or 1.0)
 
     def build_timeline(self):

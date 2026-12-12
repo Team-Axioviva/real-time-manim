@@ -474,10 +474,11 @@ class RecordingMixin:
             notice = fps_warning(fps)
             if notice:
                 print(notice)
-        # This threads the rate into the encoder; play() still builds its frame
-        # grid from TARGET_FPS (state.py).  Until the timebase phase lands, a
-        # 30 fps request encodes the same frames at half the rate -- the size is
-        # already the real output size.
+        # The rate goes to the encoder and to the frame grid (`play()` derives
+        # its per-play frame count from `_fast_record_fps`), so a 30 fps record
+        # emits 30 frames per second of scene time and the mp4 keeps its
+        # duration.  Live playback uses `self.fps` the same way, which is why
+        # the window's rate has to be set before the scene runs.
         self._fast_record_fps = fps
         self._fast_record_segment = segment
         self._fast_record_frame_idx = 0
