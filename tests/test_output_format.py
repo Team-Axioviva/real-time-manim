@@ -521,3 +521,36 @@ def test_a_segment_without_a_format_record_is_refused(tmp_path):
     seg = _segment(tmp_path, "s0.mp4", 0, 0, 0, write_sidecar=False)
     with pytest.raises(RuntimeError, match="no readable output-format record"):
         _check_segment_formats([seg], 1280, 720, 30)
+
+
+# -- what the *recorder* may pin -------------------------------------------
+#
+# `fast_record_scene(S, "out.mp4")` used to resolve the format to 1920x1080@60
+# and pin it on every window, so a scene that wrote `MLWindow(960, 540)` was
+# silently recorded at 1080p -- the same "rewrite the request" the validator
+# exists to prevent.  A pin is only correct when the caller named the format.
+
+def test_no_argument_record_leaves_the_format_to_the_scene(monkeypatch):
+    from real_time_manim.record import _requested_format
+
+    monkeypatch.delenv("RTM_RESOLUTION", raising=False)
+    monkeypatch.delenv("RTM_FPS", raising=False)
+    assert _requested_format(None, None, None) is None
+
+
+def test_an_explicit_size_is_pinned(monkeypatch):
+    from real_time_manim.record import _requested_format
+
+    monkeypatch.delenv("RTM_RESOLUTION", raising=False)
+    monkeypatch.delenv("RTM_FPS", raising=False)
+    fmt = _requested_format(960, 540, None)
+    assert fmt is not None and fmt[:3] == (960, 540, 60)
+
+
+def test_the_environment_counts_as_naming_the_format(monkeypatch):
+    from real_time_manim.record import _requested_format
+
+    monkeypatch.delenv("RTM_FPS", raising=False)
+    monkeypatch.setenv("RTM_RESOLUTION", "1080x1080")
+    fmt = _requested_format(None, None, None)
+    assert fmt is not None and fmt[:3] == (1080, 1080, 60)
