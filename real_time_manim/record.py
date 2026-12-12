@@ -63,19 +63,42 @@ def _default_out_path() -> str:
 # scene normalisation
 # --------------------------------------------------------------------------
 
+def _requested_format(width, height, fps):
+    """The format the *caller* asked for, or ``None`` when the scene decides.
+
+    ``fast_record_scene(S, "out.mp4")`` used to pin 1920x1080@60 on every
+    window, so a scene that wrote ``MLWindow(1080, 1920)`` was recorded at
+    1080p -- the same "rewrite the request" the validator was added to remove.
+    A pin is only correct when the caller (or ``RTM_RESOLUTION``/``RTM_FPS``)
+    named the format, because only then was the encoder told it before the
+    scene ran.
+    """
+    from real_time_manim.output_format import _env_fps, _env_size
+    explicit = (width is not None or height is not None or fps is not None
+                or _env_size() is not None or _env_fps() is not None)
+    if not explicit:
+        return None
+    return resolve_format(width, height, fps)
+
+
 @contextlib.contextmanager
-def _format_scope(width, height, fps):
+def _format_scope(fmt):
     """Pin the output format for every window this scene opens.
 
     The encoder is told ``(width, height, fps)`` before the scene runs, so the
     drawable must resolve to the same trio.  Without this, a scene that writes
     ``MLWindow(1920, 1080)`` would draw 1080p while a ``--size 1280x720``
-    request pipes 720p, which shears every row.  Restores the previous pin on
-    exit, so nested FrameServer/record calls compose.
+    request pipes 720p, which shears every row.  ``fmt`` is ``None`` when the
+    caller named no format -- then the scene's own ``MLWindow`` is the request
+    and nothing is pinned.  Restores the previous pin on exit, so nested
+    FrameServer/record calls compose.
     """
+    if fmt is None:
+        yield
+        return
     from real_time_manim.window import MLWindow
     previous = MLWindow._format_override
-    MLWindow._format_override = (width, height, fps)
+    MLWindow._format_override = fmt[:3]
     try:
         yield
     finally:
@@ -1048,7 +1071,8 @@ def record_scene(scene: Union[type, Any, Callable[[], None]],
     """
     from real_time_manim.window.recording import resolve_encoder
     resolve_encoder(encoder, crf, preset, bitrate, vaapi_device)  # fail early
-    width, height, fps, _warnings = resolve_format(width, height, fps)
+    fmt = _requested_format(width, height, fps)
+    width, height, fps = fmt[:3] if fmt else (None, None, None)
 
     def on_init(win: Any, out: str) -> None:
         win.start_record(out, fps=fps, encoder=encoder, crf=crf, preset=preset,
@@ -1058,7 +1082,7 @@ def record_scene(scene: Union[type, Any, Callable[[], None]],
     def on_close(win: Any) -> None:
         win.stop_record()
 
-    with _format_scope(width, height, fps), _device_selection(device), \
+    with _format_scope(fmt), _device_selection(device), \
             scene_prepared(scene):
         return _run(scene,
                     out_path if out_path is not None else _default_out_path(),
@@ -1166,7 +1190,12 @@ def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
     """
     from real_time_manim.window.recording import resolve_encoder
     jobs = _jobs_from_env(jobs)
-    width, height, fps, _warnings = resolve_format(width, height, fps)
+    fmt = _requested_format(width, height, fps)
+    # `jobs` still needs a concrete size for the worker argv; without an
+    # explicit format the probe below reports the window's real size, but the
+    # plan is only exact when the caller named it.
+    probe_fmt = fmt or resolve_format(width, height, fps)
+    width, height, fps = (fmt[:3] if fmt else (None, None, None))
     settings = None
     if not count_only:
         _t0 = time.perf_counter()
@@ -1193,10 +1222,11 @@ def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
 
     settings = resolve_encoder(encoder, crf, preset, bitrate, vaapi_device)
 
-    with _format_scope(width, height, fps), _device_selection(device), \
+    with _format_scope(fmt), _device_selection(device), \
             scene_prepared(scene):
         plan = _parallel_plan(scene, jobs, fps, hidden, count_only, segment,
-                               verbose, width=width, height=height)
+                               verbose, width=probe_fmt[0],
+                               height=probe_fmt[1])
         if plan is not None:
             return _stamp(_fast_record_parallel(
                 scene, out_path if out_path is not None else _default_out_path(),
