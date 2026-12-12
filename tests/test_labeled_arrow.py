@@ -38,12 +38,14 @@ if REPO not in sys.path:
 import shutil
 import pytest
 
+from _latex_ready import LATEX_OK, LATEX_WHY  # noqa: E402
+
 # Every test here builds a Tex/MathTex (directly or through LabeledDot): the
 # TeX pipeline shells out to `latex`, so without a TeX install they would fail
 # rather than say what is wrong.  Skip with a reason instead (the same rule
 # `test_tex_part_grouping.py` already uses).
 pytestmark = pytest.mark.skipif(
-    shutil.which("latex") is None, reason="LaTeX is not installed")
+    not LATEX_OK, reason=LATEX_WHY)
 
 try:
     import real_time_manim.vulkan_bind as vb

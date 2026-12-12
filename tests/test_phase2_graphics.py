@@ -59,6 +59,16 @@ def _run(name, build, expect_anim=False):
 # 04-图形与文本 : angles / labels / braces / matrix / table / numbers
 # --------------------------------------------------------------------------
 
+def _formula_why():
+    """Why a formula-dependent test cannot run here (empty when it can)."""
+    from _latex_ready import LATEX_OK, LATEX_WHY
+    import importlib.util
+    if LATEX_OK or importlib.util.find_spec("typst") is not None:
+        return ""
+    return ("no formula backend: %s, and the Typst path needs "
+            "`pip install real-time-manim[typst]`" % LATEX_WHY)
+
+
 def test_angle():
     def build(sc, win):
         l1 = Line(ORIGIN, RIGHT * 2)
@@ -77,6 +87,8 @@ def test_surrounding_rectangle():
     _run("g_surrounding_rectangle", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_labeled_arrow():
     # NB: passing points positionally after the label trips an upstream manim
     # 0.21 bug (labeled.py:93 `label_config or {}` on a numpy array) before RTM
@@ -87,6 +99,8 @@ def test_labeled_arrow():
     _run("g_labeled_arrow", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_labeled_line():
     def build(sc, win):
         ll = LabeledLine("a", start=ORIGIN, end=RIGHT * 2, buff=0.2)
@@ -94,6 +108,8 @@ def test_labeled_line():
     _run("g_labeled_line", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_brace():
     def build(sc, win):
         sq = Square()
@@ -105,6 +121,8 @@ def test_brace():
     _run("g_brace", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_matrix():
     def build(sc, win):
         m = Matrix([[1, 2], [3, 4]])
@@ -119,6 +137,8 @@ def test_table():
     _run("g_table", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_decimal_number():
     def build(sc, win):
         d = DecimalNumber(3.14, num_decimal_places=2)
@@ -126,6 +146,8 @@ def test_decimal_number():
     _run("g_decimal_number", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_integer():
     def build(sc, win):
         i = Integer(42)
@@ -133,6 +155,8 @@ def test_integer():
     _run("g_integer", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_variable():
     def build(sc, win):
         v = Variable(3, "x", num_decimal_places=0)
@@ -168,6 +192,8 @@ def test_star():
     _run("g_star", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_title():
     def build(sc, win):
         t = Title("My Title")
@@ -175,6 +201,8 @@ def test_title():
     _run("g_title", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_bulleted_list():
     def build(sc, win):
         bl = BulletedList("item a", "item b", "item c")
@@ -247,6 +275,8 @@ def test_three_d_axes():
     _run("c_three_d_axes", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_bar_chart():
     def build(sc, win):
         bc = BarChart(values=[3, 5, 2, 7], y_range=[0, 8], x_length=5, y_length=3)
@@ -294,6 +324,8 @@ def test_stream_lines():
 # 09b / 15 : tex fragments, image/svg
 # --------------------------------------------------------------------------
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_math_tex_fragments():
     def build(sc, win):
         mt = MathTex(r"x^2", r"+", r"y^2", r"=", r"r^2")

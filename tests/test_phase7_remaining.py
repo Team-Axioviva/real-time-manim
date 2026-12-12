@@ -58,6 +58,16 @@ def _run(name, build, expect_anim=False):
 # 14b  Table methods
 # --------------------------------------------------------------------------
 
+def _formula_why():
+    """Why a formula-dependent test cannot run here (empty when it can)."""
+    from _latex_ready import LATEX_OK, LATEX_WHY
+    import importlib.util
+    if LATEX_OK or importlib.util.find_spec("typst") is not None:
+        return ""
+    return ("no formula backend: %s, and the Typst path needs "
+            "`pip install real-time-manim[typst]`" % LATEX_WHY)
+
+
 def test_table_add_highlighted_cell():
     def build(sc, win):
         t = Table([["1", "2"], ["3", "4"]], include_outer_lines=True)
@@ -87,6 +97,8 @@ def test_table_create():
 # 05-01b  NumberLine methods
 # --------------------------------------------------------------------------
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_numberline_methods():
     def build(sc, win):
         nl = NumberLine(x_range=[-3, 3, 1], length=8)
@@ -122,6 +134,8 @@ def test_axes_guide_lines_and_line_graph():
 # 05-05b  curve annotation helpers
 # --------------------------------------------------------------------------
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_graph_label():
     def build(sc, win):
         ax = Axes(x_range=[-3, 3, 1], y_range=[-1, 5], x_length=6, y_length=5)
@@ -133,6 +147,8 @@ def test_graph_label():
     _run("c_graph_label", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_graph_T_label():
     def build(sc, win):
         ax = Axes(x_range=[-3, 5, 1], y_range=[-1, 7], x_length=7, y_length=5)
@@ -155,6 +171,8 @@ def test_vertical_lines_to_graph():
     _run("c_vertical_lines", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_secant_slope_group():
     def build(sc, win):
         ax = Axes(x_range=[-3, 5, 1], y_range=[-1, 7], x_length=7, y_length=5)
@@ -248,6 +266,8 @@ def test_get_riemann_rectangles():
 # 05-10  LogBase / LinearBase scaling
 # --------------------------------------------------------------------------
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_log_base_scaling():
     def build(sc, win):
         nl = NumberLine(x_range=[0, 3, 1], length=8, scaling=LogBase(base=10))
@@ -267,6 +287,8 @@ def test_linear_base_scaling():
 # 07-01b  graph edit: index / add_edges / remove_edges / change_layout
 # --------------------------------------------------------------------------
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_graph_index_and_edges():
     def build(sc, win):
         g = Graph([1, 2, 3], [(1, 2), (2, 3)], layout="circular", labels=True)
@@ -293,6 +315,8 @@ def test_graph_add_remove_change_layout():
 # 04-04b  Label & LabeledPolygram (the two not covered in Phase 2)
 # --------------------------------------------------------------------------
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_label():
     def build(sc, win):
         lb = Label("hi", label_config={"color": WHITE})
@@ -300,6 +324,8 @@ def test_label():
     _run("g_label", build, expect_anim=True)
 
 
+@pytest.mark.skipif(not _formula_why() == "",
+                    reason="needs a formula backend")
 def test_labeled_polygram():
     def build(sc, win):
         lp = LabeledPolygram(
