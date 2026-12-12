@@ -60,7 +60,7 @@ def _capture(mob):
 
     Returns (linestrips, beziers); each entry is the raw arg tuple.
     """
-    renderer = vb.MLWindow(400, 200)
+    renderer = vb.MLWindow(640, 360)
     strips, beziers = [], []
 
     def _ls(*args):

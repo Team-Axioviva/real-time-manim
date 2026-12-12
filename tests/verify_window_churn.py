@@ -36,7 +36,7 @@ def main():
     supports_hidden = "hidden" in inspect.signature(MLWindow.__init__).parameters
     for i in range(1, COUNT + 1):
         try:
-            win = MLWindow(320, 240, **({"hidden": True} if supports_hidden else {}))
+            win = MLWindow(640, 360, **({"hidden": True} if supports_hidden else {}))
             if not supports_hidden:
                 # Pre-2.0 builds cannot create a hidden window; ask for the
                 # count-only fast-record probe, which hides it after the fact.

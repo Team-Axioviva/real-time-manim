@@ -59,7 +59,7 @@ class _Recorder(object):
 
 def _capture(mob):
     """Send `mob` through the real dispatch; return {dll_call_name: count}."""
-    renderer = vb.MLWindow(400, 200)
+    renderer = vb.MLWindow(640, 360)
     rec = _Recorder()
     real_dll = renderer.dll
     renderer.dll = rec
