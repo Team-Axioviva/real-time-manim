@@ -12,7 +12,7 @@
 
 | Parameter | Value |
 | --- | --- |
-| Resolution / fps | 1920×1080 @ 60 fps (RTM hard limit) |
+| Resolution / fps | 1920×1080 @ 60 fps (default; other even sizes 320–7680 px a side and integer rates 1–240 are honoured, and every px value below is quoted at 1080p — scale it by `h / 1080`) |
 | Background | `#000000` pure black (`BG`; measured 7/10 videos) |
 | Background RGB (grid fade) | `(0.0, 0.0, 0.0)` (`BG_RGB`) |
 | Safe margin | 0.4 world units = 40 px (`MARGIN`; 3b1b text ≥0.4 from edges) |

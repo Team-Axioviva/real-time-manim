@@ -10,7 +10,7 @@
 ## Global / RTM-vs-CE
 
 - **No `manim` CLI.** `real_time_manim` is a pip library + Python API; `manim/cli/`, `__main__.py` and the console script are removed. `manim cfg` / `init` / `plugins -l` / `checkhealth` all unsupported. Entry points are `fast_record_scene` / `record_scene` / `MLWindow` / `FrameServer` / `FramePreview`.
-- **Fixed output 1920×1080 @ 60 fps.** Any other size prints `[rtm] forcing 1920x1080: ...`; any other fps prints `[rtm] forcing 60 fps: ...`. Constants: `MLWindow.SUPPORTED_WIDTH=1920`, `SUPPORTED_HEIGHT=1080`, `SUPPORTED_FPS=60`. No config key changes this.
+- **Output format: 1920×1080 @ 60 fps by default, any even size / integer rate within range.** `MLWindow(w, h, fps=...)`, `fast_record_scene(..., fps=)`, `FrameServer(..., width=, height=, fps=)`, and the env defaults `RTM_RESOLUTION=WxH` / `RTM_FPS=N` all go through one validator (`real_time_manim/output_format.py`): an even side 320–7680 px, at most 33.2 Mpx, an integer 1–240 fps. A legal pair outside the tested set prints one `[rtm] ... is outside the tested ...` line and is still honoured; an absurd value raises `OutputFormatError` naming the rule. **The manim frame follows the pixel aspect** (`config.frame_width = frame_height * W / H`), so `to_edge` / `to_corner` land where CE puts them at that size. Older builds had no range at all: they printed `[rtm] forcing 1920x1080: ...` / `[rtm] forcing 60 fps: ...` and rewrote the request.
 - **`win.scene = self` is required** before `win.play(...)`; without it `play()` raises. RTM runs `Scene.setup()` → `construct()` → `tear_down()` itself and **never calls `Scene.render()`**.
 - **`win.close()` is required** at the end of `construct()`; otherwise nothing is flushed and the run may not exit. `close()` alone does **not** finish a record — `fast_record_scene`/`record_scene` wrap it with `_AutoRecord` (calls `_finish_fast_record()`/`stop_record()` first). If you call `enable_fast_record(...)` manually you must call the internal `win._finish_fast_record()` yourself.
 - **One window per process** (native DLL limit; Python serialises via `MLWindow._registry`).
@@ -34,6 +34,7 @@
 - **Unsupported play-level kwarg** (e.g. play-level `lag_ratio=`) → warning `[RTM] win.play(): unsupported keyword(s) {...} ignored -- RTM 不支持该参数...` → pass it to the animation constructor instead. Honoured keys only: `run_time`, `rate_func`, `path_arc`, `path_arc_axis`, `path_arc_centers`, `path_func`.
 - **`run_time <= 0`** → `ValueError` (manim `Scene.validate_run_time`); a positive value under one frame clamps up with a warning.
 - **Recording needs `ffmpeg` on PATH** → else `[Record] ffmpeg not found. Install ffmpeg and add it to PATH.` / `[Record] ffmpeg failed: {stderr}` / `[Record] No frames captured, aborting.` / `[FastRecord] ffmpeg failed: {e}`.
+- **Output size, rate, and their limits** — the format is validated in one place (`real_time_manim/output_format.py`), and the rules are named in the error, not hidden behind a fallback: an odd side (`yuv420p needs even dimensions`), `MIN_SIDE` 320 / `MAX_SIDE` 7680 / `MAX_AREA` 33.2 Mpx, and an integer fps in 1–240. Legal but untested combinations print `[rtm] ... is outside the tested sizes/rates ...; it is honoured, but no baseline covers it` — one line, not an error. `RESOLUTION_PLAN.md` has the tested matrix; an old build instead printed `[rtm] forcing 1920x1080` and rewrote your request.
 - **Non-UTF-8 console** → a progress `print()` used to raise `UnicodeEncodeError: 'charmap' codec can't encode character '\u2192'` inside `enable_fast_record`, *before* the first frame. Fixed: the FastRecord banners are ASCII and `import real_time_manim` reconfigures `stdout`/`stderr` with `errors="replace"` (`_harden_console_streams`); on older builds set `PYTHONIOENCODING=utf-8`.
 - **`overwrite=False` with an existing target** → `FileExistsError: "target already exists: {out_path} (pass overwrite=True to replace it)"` → pass `overwrite=True` or delete the file.
 - **`fast_record_scene` with a no-arg callable does NOT call `setup()`** → pass a class/instance if the scene relies on `setup()`.
@@ -237,8 +238,11 @@
 
 | Error (verbatim) | Cause | Fix | See |
 | --- | --- | --- | --- |
-| `[rtm] forcing 1920x1080: RTM supports high quality only (asked for {w}x{h})` | window size ≠ 1920×1080 | none (info notice); use 1920×1080 | `runtime.md` |
-| `[rtm] forcing 60 fps: RTM supports high quality only (asked for {fps})` | fps ≠ 60 | none (info notice) | `runtime.md` |
+| `OutputFormatError: odd width 1921: yuv420p needs even dimensions (2x2 chroma blocks); choose an even width` | one side is odd | use an even `WxH` | `runtime.md` |
+| `OutputFormatError: width 100 is below MIN_SIDE (320)` / `height 8000 is above MAX_SIDE (7680)` / `7680x4320 is 33177600 px, above MAX_AREA (33200000 px)` | size outside the accepted range | pick an even size within 320–7680 a side and ≤33.2 Mpx | `runtime.md` |
+| `OutputFormatError: fps 0 is below 1` / `fps 241 is above 240` / `fps must be an integer, got 23.5` | frame rate outside the accepted range | integer 1–240 | `runtime.md` |
+| `[rtm] 1600x1000 is outside the tested sizes {...}; it is honoured, but no baseline covers it` | legal size with no baseline | none (info notice) | `runtime.md` |
+| `[rtm] 75 fps is outside the tested rates {...}; it is honoured, but no baseline covers it` | legal rate with no baseline | none (info notice) | `runtime.md` |
 | `RuntimeWarning` (different class identity) | `manim` imported before `real_time_manim` | `import real_time_manim` first | `runtime.md` |
 | `FileNotFoundError: "vulkan_core.dll not found. If running from source, build it with native/build.ps1 (requires Vulkan SDK + MinGW-w64)."` | native lib missing | Windows: reinstall the wheel; macOS: `bash native/build_mac.sh` | `runtime.md` |
 | `RuntimeError: "Vulkan_Init failed"` / `"Vulkan_InitEx failed"` | device/init failure | check Vulkan GPU+driver | `runtime.md` |
