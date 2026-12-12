@@ -72,7 +72,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # 尺寸會強制為 1920x1080
+        win = MLWindow(960, 540)      # 1920x1080@60 是預設值；w、h、fps= 可選別的
         win.scene = self              # 必須綁定
         win.play(Create(Square(side_length=1.5, color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
         win.play(Wait(0.5))
@@ -90,7 +90,7 @@ fast_record_scene(Hello)              # -> ~/Downloads/output.mp4
 
 ## 亮點
 
-- **即時視窗** —— 1920×1080 @ 60 fps，程式碼與畫面之間沒有匯出步驟。
+- **即時視窗** —— 預設 1920×1080 @ 60 fps（可設定），程式碼與畫面之間沒有匯出步驟。
 - **高速錄製** —— 混合場景下比 ManimCE Cairo 快約 **1.9–2.8×**。每次 play 的靜態根節點會
   烘焙成一張紋理，`Wait` 不需要重繪場景。這個倍率與機器和負載強相關：GPU 密集的場景
   （圖片、mesh）收益大得多，純文字場景在 CPU 很快的機器上可能反而更慢——見
@@ -187,7 +187,9 @@ FramePreview(MyScene).run()
 
 ## 限制
 
-- 輸出**固定為 1920×1080 @ 60 fps**；其他值會被修正並印出 `[rtm] forcing ...`。
+- 輸出**預設 1920×1080 @ 60 fps**，可設定：`MLWindow(w, h, fps=...)`、`fast_record_scene(..., width=, height=, fps=)`、
+  `RTM_RESOLUTION=WxH`、`RTM_FPS=N`。接受任意偶數邊長 320–7680 px（面積 ≤ 33.2 Mpx）與任意整數 1–240 fps；
+  矩陣外但合法的組合印出一行提示，離譜值會拋 `OutputFormatError`。非 16:9 時 `config.frame_width` 跟隨像素寬高比（`8 * w / h`）。
 - **每個行程只能有一個視窗**；必須設定 `win.scene = self` 並呼叫 `win.close()`
   （`atexit` 只是盡力而為的回退，無法回報編碼器錯誤）。
 - 沒有 `manim` CLI——RTM 是函式庫：`MLWindow`、錄製器、`FrameServer`、`FramePreview`、

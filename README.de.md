@@ -78,7 +78,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # Größe wird auf 1920x1080 erzwungen
+        win = MLWindow(960, 540)      # Standard ist 1920x1080@60; w, h, fps= wählen ein anderes Format
         win.scene = self              # erforderlich
         win.play(Create(Square(side_length=1.5, color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
         win.play(Wait(0.5))
@@ -98,7 +98,7 @@ des Blocks.
 
 ## Highlights
 
-- **Echtzeitfenster** — 1920×1080 @ 60 fps, kein Export-Schritt zwischen Code und Bild.
+- **Echtzeitfenster** — standardmäßig 1920×1080 @ 60 fps, kein Export-Schritt zwischen Code und Bild.
 - **Schnelle Aufzeichnung** — rund **1,9–2,8×** schneller als ManimCE Cairo. Statische Wurzeln
   werden pro Play in eine Textur gebacken und ein `Wait` wird ohne Neuzeichnen der Szene kodiert.
 - **Parallele Frames** — `jobs="auto"` teilt eine lange Szene auf Worker auf; `prepare()` /
@@ -200,8 +200,11 @@ Einzelfenster-Szenen mit mindestens 240 Frames; lege teure reine Vorbereitungssc
 
 ## Einschränkungen
 
-- Die Ausgabe ist **fest auf 1920×1080 @ 60 fps**; andere Werte werden mit einer
-  `[rtm] forcing ...`-Zeile korrigiert.
+- Die Ausgabe ist **standardmäßig 1920×1080 @ 60 fps** und konfigurierbar: `MLWindow(w, h, fps=...)`,
+  `fast_record_scene(..., width=, height=, fps=)`, `RTM_RESOLUTION=WxH`, `RTM_FPS=N`. Jede gerade Kantenlänge
+  320–7680 px (Fläche ≤ 33,2 Mpx) und jede ganze Zahl 1–240 fps wird akzeptiert; eine legale Kombination
+  außerhalb der Testmatrix gibt eine Warnung aus, ein absurder Wert wirft `OutputFormatError`. Außerhalb
+  von 16:9 folgt `config.frame_width` dem Pixelverhältnis (`8 * w / h`).
 - **Ein Fenster pro Prozess**; `win.scene = self` und `win.close()` sind erforderlich (`atexit`
   ist nur ein Best-Effort-Fallback und kann Encoder-Fehler nicht melden).
 - Es gibt keine `manim`-CLI — RTM ist eine Bibliothek: `MLWindow`, die Recorder, `FrameServer`,

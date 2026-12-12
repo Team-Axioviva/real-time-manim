@@ -76,7 +76,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # 크기는 1920x1080으로 강제됩니다
+        win = MLWindow(960, 540)      # 기본은 1920x1080@60; w, h, fps= 로 다른 형식 선택
         win.scene = self              # 필수
         win.play(Create(Square(side_length=1.5, color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
         win.play(Wait(0.5))
@@ -96,7 +96,7 @@ fast_record_scene(Hello)              # -> ~/Downloads/output.mp4
 
 ## 하이라이트
 
-- **실시간 창** — 1920×1080 @ 60 fps. 코드와 화면 사이에 내보내기 단계가 없습니다.
+- **실시간 창** — 기본 1920×1080 @ 60 fps(설정 가능). 코드와 화면 사이에 내보내기 단계가 없습니다.
 - **빠른 녹화** — ManimCE Cairo보다 약 **1.9–2.8배** 빠릅니다. play마다 정적인 루트를 하나의
   텍스처로 베이크하고, `Wait`는 장면을 다시 그리지 않고 인코딩합니다.
 - **프레임 병렬화** — `jobs="auto"`가 긴 장면을 여러 워커로 나눕니다. `prepare()` /
@@ -197,7 +197,9 @@ FramePreview(MyScene).run()
 
 ## 제약
 
-- 출력은 **1920×1080 @ 60 fps로 고정**됩니다. 다른 값은 `[rtm] forcing ...`을 출력하고
+- 출력은 **기본 1920×1080 @ 60 fps**이며 설정 가능합니다: `MLWindow(w, h, fps=...)`, `fast_record_scene(..., width=, height=, fps=)`,
+  `RTM_RESOLUTION=WxH`, `RTM_FPS=N`. 짝수 변 320–7680 px(면적 ≤ 33.2 Mpx)와 정수 1–240 fps를 허용합니다.
+  테스트 매트릭스 밖의 합법 조합은 한 줄 경고, 터무니없는 값은 `OutputFormatError`. 16:9가 아니면 `config.frame_width`가 픽셀 비율(`8 * w / h`)을 따릅니다.
   보정됩니다.
 - **프로세스당 하나의 창**만 허용됩니다. `win.scene = self`와 `win.close()`가 필수입니다
   (`atexit`는 어디까지나 보조 수단일 뿐이며 인코더 오류를 보고할 수 없습니다).

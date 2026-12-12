@@ -75,7 +75,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # साइज़ 1920x1080 पर फ़ोर्स होता है
+        win = MLWindow(960, 540)      # डिफ़ॉल्ट 1920x1080@60; w, h, fps= से दूसरा फ़ॉर्मैट चुनें
         win.scene = self              # ज़रूरी
         win.play(Create(Square(side_length=1.5, color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
         win.play(Wait(0.5))
@@ -195,7 +195,10 @@ FramePreview(MyScene).run()
 
 ## सीमाएँ
 
-- आउटपुट **1920×1080 @ 60 fps पर फ़िक्स्ड** है; दूसरी वैल्यू `[rtm] forcing ...` लाइन के साथ
+- आउटपुट **डिफ़ॉल्ट रूप से 1920×1080 @ 60 fps** है और कॉन्फ़िगर करने योग्य है: `MLWindow(w, h, fps=...)`,
+  `fast_record_scene(..., width=, height=, fps=)`, `RTM_RESOLUTION=WxH`, `RTM_FPS=N`. कोई भी सम पक्ष 320–7680 px
+  (क्षेत्र ≤ 33.2 Mpx) और पूर्णांक 1–240 fps स्वीकार्य हैं; परीक्षण-सूची से बाहर का वैध संयोजन एक चेतावनी छापता है,
+  अस्वीकार्य मान `OutputFormatError` देता है। 16:9 के अलावा `config.frame_width` पिक्सेल अनुपात (`8 * w / h`) का अनुसरण करता है।
   ठीक कर दी जाती हैं।
 - **प्रति प्रोसेस एक विंडो**; `win.scene = self` और `win.close()` ज़रूरी हैं (`atexit` सिर्फ़
   best-effort fallback है और encoder errors नहीं बता सकता)।
