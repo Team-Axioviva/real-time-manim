@@ -36,6 +36,20 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 
 单进程录制只用一个 Python 核加编码器（16 核机器上约 3 核），**并行是唯一能吃多核的开关**。实测 1080 帧场景：单进程 14.0 s / 3.4 核，`RTM_JOBS=auto` 8.9 s / 8.5 核。
 
+**但短片别开 `jobs`（实测）**：每个 worker 都要重新 import 并重建场景（约 2–4 s），而 `jobs="auto"` 即使最后判定「不拆分」，也已经付了探测成本（建一次 `FrameServer`、试跑几帧计时）。所以 4 s / 240 帧的片子反而更慢：
+
+| 配置 | vector | heavy | static |
+| --- | --- | --- | --- |
+| `jobs=None`（默认） | 13 ms/帧 | 18 ms/帧 | 9 ms/帧 |
+| `jobs="auto"` | 14 | 20 | 12 |
+| `jobs=4` | 16 | 19 | 15 |
+
+20 s 的片子才翻转：heavy 单进程 20.9 s → `jobs=4` 17.2 s（1.21×）。经验值：**< 8 s 用 `jobs=None`；8 s 以上用 `auto`；长片、或同一场景要反复重渲，用固定 `jobs=4`。**
+
+**编码参数对速度几乎没有影响**：`crf` 18（默认）和 23 的耗时差在噪声内（4 s 短片：text 3.24 vs 3.07 s，heavy 4.25 vs 4.41 s），`preset` 默认 `fast`。和 ManimCE 比速度时用 `RTM_CRF=23` 对齐 CE 写死的 23，别拿 RTM 的 18 去比 CE 的 23。
+
+**和 ManimCE 比速度**：用 `scripts/bench/compare.py`（每个 case 交替 RTM→CE、取 3 次中位数），不要分两批跑——同一台笔记本前后能漂 ±15%。CE 的 `max_inflight_encoders`（环境变量 `CE_INFLIGHT`）在这里不是杠杆：1→4 实测没有变化（vector 29→30、heavy 105→107、图片 133→145 ms/帧），因为 CE 卡在 CPU 光栅化，不是编码。实测 1080p60、4 s 短片、RTM `crf=23`：vector 13 vs 29（2.2×）、heavy 18 vs 105（5.8×）、text 13 vs 25（1.9×）、static 9 vs 19（2.1×）、图片 10 vs 133（13×）、图片+遮罩 9 vs 236（26×）。
+
 > `jobs=N` 渲染出的**帧**和单进程（`jobs=None`）逐帧一致（240 帧和 1080 帧、带 updater 的场景都验过），但两个 `.mp4` 文件不是逐字节相同：每个 worker 各自编码自己的片段，再用 `-c copy` 拼接，每段都从 IDR 开始，x264 对这些帧的重建会略有差异。要判断「渲染器是否一致」，用无损编码（`crf=0`，此时重建就是输入）再比帧；具体命令见 `tests/README.md`。依赖每个动画 `finish()` 副作用的场景仍然建议用 `jobs=None`。
 
 ```python

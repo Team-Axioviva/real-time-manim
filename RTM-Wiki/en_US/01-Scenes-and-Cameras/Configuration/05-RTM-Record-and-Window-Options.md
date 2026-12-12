@@ -36,6 +36,20 @@ To avoid passing `jobs=` on every call, set the environment variable: `export RT
 
 A single pass uses one Python core plus the encoder (~3 cores on a 16-core machine), so **the split is the only switch that uses more cores**. Measured on a 1080-frame scene: 14.0 s / 3.4 cores in one pass, 8.9 s / 8.5 cores with `RTM_JOBS=auto`.
 
+**But do not split short clips (measured).** Every worker re-imports and re-builds the scene (~2-4 s), and `jobs="auto"` pays for its probe (one `FrameServer` build plus a few timed frames) even when it then decides *not* to split. A 4 s / 240-frame clip therefore gets slower:
+
+| setting | vector | heavy | static |
+| --- | --- | --- | --- |
+| `jobs=None` (default) | 13 ms/frame | 18 ms/frame | 9 ms/frame |
+| `jobs="auto"` | 14 | 20 | 12 |
+| `jobs=4` | 16 | 19 | 15 |
+
+A 20 s clip flips it: heavy 20.9 s in one pass vs 17.2 s with `jobs=4` (1.21x). Rule of thumb: **`jobs=None` below ~8 s; `auto` from 8 s up; a fixed `jobs=4` for long films or repeated renders of the same scene.**
+
+**Encoder settings barely move the clock.** `crf` 18 (default) vs 23 is within noise (4 s clips: text 3.24 vs 3.07 s, heavy 4.25 vs 4.41 s) and `preset` defaults to `fast`. When comparing against ManimCE use `RTM_CRF=23` to match CE's hard-coded 23 -- do not compare RTM at 18 with CE at 23.
+
+**Comparing against ManimCE**: use `scripts/bench/compare.py` (it interleaves RTM -> CE per case and reports the median of 3) rather than two separate batches -- the same laptop drifts +-15 % between batches. CE's `max_inflight_encoders` (`CE_INFLIGHT`) is not a lever here: 1 -> 4 changed nothing (vector 29 -> 30, heavy 105 -> 107, image rows 133 -> 145 ms/frame), because CE is bound by CPU rasterisation, not by the encoder. Measured 1080p60, 4 s clips, RTM `crf=23`: vector 13 vs 29 (2.2x), heavy 18 vs 105 (5.8x), text 13 vs 25 (1.9x), static 9 vs 19 (2.1x), image 10 vs 133 (13x), image+scrim 9 vs 236 (26x).
+
 > A `jobs=N` clip renders **the same frames** as a single pass (`jobs=None`) -- verified frame for frame at 240 and 1080 frames, updater scenes included -- but the two `.mp4` files are not byte-identical: every worker encodes its own segment and the pieces are joined with `-c copy`, so each segment starts on an IDR and x264 reconstructs those frames slightly differently. To judge whether the *renderer* agrees, encode losslessly (`crf=0`, where the reconstruction is the input) and compare frames; `tests/README.md` has the exact commands. Scenes that rely on each animation's `finish()` side effects should still use `jobs=None`.
 
 ```python

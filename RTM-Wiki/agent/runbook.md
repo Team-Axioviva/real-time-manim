@@ -410,6 +410,7 @@ python my_film.py --jobs 4
 ```
 
 - Expected wall time: roughly `2 × duration` seconds with 4 workers on a laptop (measured: 38.8 s film → 118 s, 2,328 frames). If it is 10× that, you have a per-frame Python hot loop; move the geometry into one numpy expression.
+- **Do not split a short film.** `jobs` only pays once the clip amortises each worker's re-import + scene rebuild (~2-4 s) and the `auto` probe: on a 4 s clip `jobs=4` measured 10-60 % *slower* than one pass (13 → 16 ms/frame on the vector row, 9 → 15 on static), while a 20 s clip went 20.9 s → 17.2 s. Below ~8 s use `jobs=None`; from 8 s up `jobs="auto"` or a fixed `jobs=4`.
 - Verify:
 
 ```bash
