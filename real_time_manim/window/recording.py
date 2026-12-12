@@ -16,6 +16,7 @@ import tempfile
 import threading
 
 from .._ffmpeg import capture, read_capture, require as require_ffmpeg
+from ..output_format import DEFAULT_FPS, check_format, fps_warning
 
 
 # A synchronous write only blocks once ffmpeg's pipe is full, and by then the
@@ -349,9 +350,10 @@ def fast_pipe_ffmpeg_args(width, height, fps, pix_fmt, out_path, threads=None,
     (-4,-2,-5) RGB -- just outside tolerance.
 
     ``video_filter`` replaces that filter chain when the input is not already
-    the output size.  The live recorder passes a ``scale=1920:1080`` prefix
-    (a visible macOS window is Retina-backed, so its framebuffer is larger than
-    RTM's one output format); the range fix is still appended after it.
+    the output size.  The live recorder passes a ``scale=<w>:<h>`` prefix for
+    the window's own format (a visible macOS window is Retina-backed, so its
+    framebuffer is larger than the requested output); the range fix is still
+    appended after it.
 
     ``encoder`` / ``crf`` / ``preset`` / ``bitrate`` / ``vaapi_device`` select
     the codec; see :func:`resolve_encoder`.  Every one of them defaults to the
@@ -433,15 +435,16 @@ class RecordingMixin:
             self._readback_slot = int(fn())
 
 
-    def enable_fast_record(self, path, fps=60, segment=None, hidden=True, count_only=False,
-                           pipe_segment=False,
+    def enable_fast_record(self, path, fps=None, segment=None, hidden=True,
+                           count_only=False, pipe_segment=False,
                            encoder=None, crf=None, preset=None, bitrate=None,
                            threads=None, vaapi_device=None):
         """Enable fast offline recording.
 
         Args:
             path: Output path (MP4 file for pipe mode, directory for BMP mode)
-            fps: Frame rate
+            fps: Frame rate; ``None`` uses this window's rate (``MLWindow``'s
+                ``fps=`` argument, or 60 by default)
             segment: (start_frame, end_frame) for multi-segment BMP mode,
                      None for single-process pipe mode
             hidden: Hide the Vulkan window
@@ -459,10 +462,23 @@ class RecordingMixin:
         self._fast_record = True
         self._vt_mode = False
         self._fast_record_path = os.path.abspath(path) if path else ""
-        if int(fps) != self.SUPPORTED_FPS:
-            print(f"[rtm] forcing {self.SUPPORTED_FPS} fps: RTM supports high "
-                  f"quality only (asked for {fps})")
-            fps = self.SUPPORTED_FPS
+        if fps is None:
+            fps = getattr(self, "fps", DEFAULT_FPS)
+        # The window's own size is already validated; this validates a rate the
+        # caller asked the encoder for (and prints the untested-rate notice
+        # once -- the window printed the size notice when it was built).
+        _w, _h, fps, _warnings = check_format(
+            getattr(self, "output_w", self.win_w),
+            getattr(self, "output_h", self.win_h), fps)
+        if fps != getattr(self, "fps", DEFAULT_FPS):
+            notice = fps_warning(fps)
+            if notice:
+                print(notice)
+        # The rate goes to the encoder and to the frame grid (`play()` derives
+        # its per-play frame count from `_fast_record_fps`), so a 30 fps record
+        # emits 30 frames per second of scene time and the mp4 keeps its
+        # duration.  Live playback uses `self.fps` the same way, which is why
+        # the window's rate has to be set before the scene runs.
         self._fast_record_fps = fps
         self._fast_record_segment = segment
         self._fast_record_frame_idx = 0
@@ -669,6 +685,15 @@ class RecordingMixin:
             try:
                 from real_time_manim.camera_state import set_viewport
                 set_viewport(None)
+            except Exception:              # pragma: no cover - bookkeeping
+                pass
+            # Same rule for the frame size: the window owned this aspect, so
+            # leaving config.frame_width behind would give every later
+            # pure-Python probe (or the next window's first frame) the wrong
+            # scale.  No GPU work, safe even when shutdown raised above.
+            try:
+                from real_time_manim.output_format import restore_frame_config
+                restore_frame_config(getattr(self, '_previous_frame_config', None))
             except Exception:              # pragma: no cover - bookkeeping
                 pass
         if failure is not None:
@@ -1086,11 +1111,12 @@ class RecordingMixin:
                     except (OSError, ValueError) as exc:
                         failure = "cannot read the first BMP frame: %s" % exc
                     else:
-                        if (w, h) != (self.SUPPORTED_WIDTH, self.SUPPORTED_HEIGHT):
+                        expected = (getattr(self, "output_w", self.win_w),
+                                    getattr(self, "output_h", self.win_h))
+                        if (w, h) != expected:
                             failure = (
                                 "BMP segment mode wrote %dx%d frames, expected "
-                                "%dx%d" % (w, h, self.SUPPORTED_WIDTH,
-                                           self.SUPPORTED_HEIGHT))
+                                "%dx%d" % (w, h, expected[0], expected[1]))
                         else:
                             print(f"[FastRecord] BMP: {len(bmps)} frames in "
                                   f"{self._fast_record_path}")
@@ -1130,7 +1156,7 @@ class RecordingMixin:
             )
 
     def _pin_capture_drawable(self):
-        """Render the visible window at exactly 1920x1080 while recording.
+        """Render the visible window at exactly the requested output size.
 
         macOS clamps an oversized window to the screen and backs it with a 2x
         layer, so a requested 1920x1080 window produces a 3420x1924 framebuffer
@@ -1141,23 +1167,26 @@ class RecordingMixin:
         1080p image up to the Retina backing store) and rebuilds the swapchain
         *now*, so frame 0 is already the right size.
 
-        A hidden window is already exactly 1920x1080 at 1x; a DLL without the
-        export keeps the old capture-then-scale behaviour.
+        A hidden window is already exactly the requested size at 1x; a DLL
+        without the export keeps the old capture-then-scale behaviour.
         """
         self._capture_drawable_pinned = False
         fn = getattr(self.dll, "Vulkan_SetDrawableSize", None)
         if fn is None or getattr(self, "hidden", False):
             return
+        # The requested output, not the WM's current tile size (see
+        # `output_w/h` in CoreMixin.__init__).
+        target_w = getattr(self, "output_w", self.win_w)
+        target_h = getattr(self, "output_h", self.win_h)
         fn.restype = ctypes.c_int
         fn.argtypes = [ctypes.c_int, ctypes.c_int]
-        self._capture_drawable_pinned = bool(
-            fn(self.SUPPORTED_WIDTH, self.SUPPORTED_HEIGHT))
+        self._capture_drawable_pinned = bool(fn(target_w, target_h))
         if self._capture_drawable_pinned:
             # The rebuild is synchronous: the swapchain (and every following
             # tick) is exactly this size, even if the window had been shown at
             # its native Retina size before this call.
-            self.win_w = self.SUPPORTED_WIDTH
-            self.win_h = self.SUPPORTED_HEIGHT
+            self.win_w = target_w
+            self.win_h = target_h
 
     def _restore_capture_drawable(self):
         """Undo `_pin_capture_drawable` (next tick returns to Retina/1x)."""
@@ -1174,7 +1203,7 @@ class RecordingMixin:
         """The codec settings stored by ``enable_fast_record``/``start_record``."""
         return dict(getattr(self, "_encoder_options", None) or {})
 
-    def start_record(self, path="output.mp4", fps=60, *,
+    def start_record(self, path="output.mp4", fps=None, *,
                      encoder=None, crf=None, preset=None, bitrate=None,
                      threads=None, vaapi_device=None):
         if self._recording:
@@ -1187,10 +1216,15 @@ class RecordingMixin:
         self._record_path = os.path.abspath(path)
         check_pipe_destination(self._record_path)
         require_ffmpeg("ffmpeg", "record %r" % self._record_path)
-        if int(fps) != self.SUPPORTED_FPS:
-            print(f"[rtm] forcing {self.SUPPORTED_FPS} fps: RTM supports high "
-                  f"quality only (asked for {fps})")
-            fps = self.SUPPORTED_FPS
+        if fps is None:
+            fps = getattr(self, "fps", DEFAULT_FPS)
+        _w, _h, fps, _warnings = check_format(
+            getattr(self, "output_w", self.win_w),
+            getattr(self, "output_h", self.win_h), fps)
+        if fps != getattr(self, "fps", DEFAULT_FPS):
+            notice = fps_warning(fps)
+            if notice:
+                print(notice)
         self._record_fps = fps
         self._record_frame_idx = 0
         self._record_dropped = 0
@@ -1237,10 +1271,10 @@ class RecordingMixin:
         """Start the live ffmpeg encoder once the captured size is known.
 
         A visible macOS window is screen-clamped and Retina-backed, so its
-        framebuffer is not 1920x1080 (on a 1710x962-point window at 2x it is
-        3420x1924).  RTM promises one output format, so the encoder scales the
-        live capture back to it; the fast-record path already runs at exactly
-        1920x1080 and needs no resize.
+        framebuffer is not the requested output size (on a 1920x1080-point
+        window at 2x it is 3420x1924).  The encoder scales the live capture
+        back to the window's own format; the fast-record path already runs at
+        exactly that size and needs no resize.
 
         The encoder write runs on its own thread over a small ring of reusable
         pixel buffers.  Writing 26 MB per frame straight into ffmpeg's stdin
@@ -1249,7 +1283,10 @@ class RecordingMixin:
         real-time).  The ring is bounded, so the render thread blocks only when
         the encoder is genuinely behind -- never silently drops a frame.
         """
-        target_w, target_h = self.SUPPORTED_WIDTH, self.SUPPORTED_HEIGHT
+        # The output is the requested size, not the (possibly resized/Retina)
+        # drawable this capture came from.
+        target_w = getattr(self, "output_w", self.win_w)
+        target_h = getattr(self, "output_h", self.win_h)
         video_filter = None
         if (w, h) != (target_w, target_h):
             video_filter = (f"scale={target_w}:{target_h}:flags=lanczos,"
@@ -1360,10 +1397,12 @@ class RecordingMixin:
             return
 
         # A visible macOS window is screen-clamped and Retina-backed, so its
-        # framebuffer is not 1920x1080 (on a 1710x962 point window at 2x it is
-        # 3420x1924).  RTM promises one output format; scale the live capture
-        # back to it instead of leaking the desktop's backing size into the MP4.
-        target_w, target_h = self.SUPPORTED_WIDTH, self.SUPPORTED_HEIGHT
+        # framebuffer is not the requested size (on a 1920x1080-point window at
+        # 2x it is 3420x1924); a tiling WM may also resize the window after it
+        # opens.  Scale the live capture back to the requested format instead of
+        # leaking the desktop's backing/tile size into the MP4.
+        target_w = getattr(self, "output_w", self.win_w)
+        target_h = getattr(self, "output_h", self.win_h)
         captured_w = captured_h = 0
         try:
             first = sorted(f for f in os.listdir(frame_dir)
@@ -1390,7 +1429,7 @@ class RecordingMixin:
         cmd = ["ffmpeg", "-y"] + before_input + [
             "-framerate", str(fps),
             "-i", pattern,
-            "-r", "60",
+            "-r", str(self._record_fps),
         ]
         if software_frames:
             cmd += ["-pix_fmt", "yuv420p"]

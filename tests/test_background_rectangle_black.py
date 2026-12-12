@@ -44,7 +44,7 @@ def _paint(mobjects):
     from manim import Scene
     scene = Scene()
     scene.mobjects = list(mobjects)
-    win = vb.MLWindow(320, 180, hidden=True)
+    win = vb.MLWindow(640, 360, hidden=True)
     rec = _Recorder()
     real = win.dll
     win.dll = rec

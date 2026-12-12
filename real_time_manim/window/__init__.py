@@ -28,7 +28,12 @@ from real_time_manim.window.recording import RecordingMixin
 
 
 class MLWindow(ShapeMixin, TextMixin, CoreMixin, PaintMixin, PlayMixin, RecordingMixin):
-    """One native render window, 1920x1080 at 60 fps.
+    """One native render window (1920x1080 at 60 fps by default).
+
+    ``MLWindow(w, h, fps=...)`` accepts the range in
+    :mod:`real_time_manim.output_format`; a legal size outside the tested set
+    prints one warning and is honoured.  ``RTM_RESOLUTION=WxH`` and
+    ``RTM_FPS=N`` supply the defaults when the call omits them.
 
     The mixins above hold the implementation; this class only fixes their
     order -- ``ShapeMixin``/``TextMixin`` first, exactly as before the split,

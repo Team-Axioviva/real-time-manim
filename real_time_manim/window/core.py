@@ -13,6 +13,13 @@ from typing import TYPE_CHECKING
 import numpy as np
 from manim.utils.iterables import list_update
 
+from real_time_manim.output_format import (
+    DEFAULT_FPS,
+    DEFAULT_HEIGHT,
+    DEFAULT_WIDTH,
+    apply_frame_config,
+    resolve_format,
+)
 from real_time_manim.window.paint_order import (
     _PaintQueue,
     depth_key,
@@ -131,15 +138,39 @@ def _paint_depth_for(key):
     return depth
 
 
+def resolve_window_format(w=None, h=None, fps=None, override=None):
+    """The ``(w, h, fps, warnings)`` a window is built with.
+
+    Split out of ``CoreMixin.__init__`` so the precedence is testable without a
+    GPU: a recording context (``override``) pins the format, explicit arguments
+    beat the environment, and the environment beats the defaults.
+    """
+    if override is not None:
+        override_w, override_h, override_fps = override
+        if override_w is not None:
+            w = override_w
+        if override_h is not None:
+            h = override_h
+        if override_fps is not None:
+            fps = override_fps
+    return resolve_format(w, h, fps)
+
+
 class CoreMixin:
-    # This renderer supports exactly ONE output format: 1920x1080 at 60 fps.
-    # Anything smaller is refused rather than silently accepted, because a small
-    # window hides resolution-bound defects completely -- the native per-frame
-    # vertex cap is only reached past ~1.3 M px, so a Surface scene that lost 60%
-    # of its fills at 1080p looked perfect at 480p for months.
-    SUPPORTED_WIDTH = 1920
-    SUPPORTED_HEIGHT = 1080
-    SUPPORTED_FPS = 60
+    # The format an argument-free window means.  These are defaults, not a
+    # supported set: `check_format` in `output_format` accepts a wide range and
+    # only refuses what the encoder cannot carry.  They used to be a hard cap
+    # that silently rewrote every other request -- a 1280x720 render came out
+    # 1080p with only a one-line notice, and the caller could not tell whether
+    # the size was unsupported or a bug swallowed it.
+    SUPPORTED_WIDTH = DEFAULT_WIDTH
+    SUPPORTED_HEIGHT = DEFAULT_HEIGHT
+    SUPPORTED_FPS = DEFAULT_FPS
+    # A recording context (FrameServer / record_*) can pin the output format for
+    # the window the scene is about to build: the encoder is already told that
+    # size, so the drawable must match or the pipe shears.  ``None`` means "use
+    # the explicit arguments / environment / defaults".
+    _format_override = None
     # When True, play() records a timeline instead of rendering (see play()).
     _schedule_mode = False
     # Windows created while this is True are built hidden (never shown), so
@@ -151,15 +182,19 @@ class CoreMixin:
     _registry = []
 
 
-    def __init__(self, w=SUPPORTED_WIDTH, h=SUPPORTED_HEIGHT, hidden=None,
+    def __init__(self, w=None, h=None, hidden=None, *, fps=None,
                  device=None):
         # NB: a bare class-level name is NOT in scope inside a method body
         # (class namespaces are not enclosing scopes) -- these must be `self.`.
         _set_device_env(device)
-        if (int(w), int(h)) != (self.SUPPORTED_WIDTH, self.SUPPORTED_HEIGHT):
-            print(f"[rtm] forcing {self.SUPPORTED_WIDTH}x{self.SUPPORTED_HEIGHT}: "
-                  f"RTM supports high quality only (asked for {int(w)}x{int(h)})")
-            w, h = self.SUPPORTED_WIDTH, self.SUPPORTED_HEIGHT
+        # The output may be pinned by whoever owns the encoder.  This is not a
+        # silent rewrite of the user's request: FrameServer/record_* set it
+        # together with the ffmpeg command, and the alternative (drawing one
+        # size and piping another) is the shear this guard prevents.
+        w, h, fps, warnings = resolve_window_format(
+            w, h, fps, type(self)._format_override)
+        for line in warnings:
+            print(line)
         if hidden is None:
             hidden = bool(getattr(type(self), '_hidden_default', False))
 
@@ -179,6 +214,15 @@ class CoreMixin:
         self._closed = False
         self.win_w = w
         self.win_h = h
+        # The *requested* output, which the window manager cannot change.  The
+        # live recorder scales a screen-clamped/Retina/resized drawable back to
+        # this; using `win_w` instead would leak whatever tile size the WM
+        # happened to pick (observed 1419x1713 on a tiling desktop, which
+        # libx264 then rejected as an odd yuv420p frame).
+        self.output_w = w
+        self.output_h = h
+        self.fps = fps
+        self._previous_frame_config = None
         self.frame_count = 0
         self.scene: Scene | None = None
         self._active_anims = []
@@ -568,6 +612,14 @@ class CoreMixin:
                 pass
             raise
         type(self)._registry.append(self)
+        # Manim's frame is the *visible* manim-space rectangle; derive its
+        # width from this surface's aspect so a 4:3 / 1:1 / portrait output
+        # frames what CE would (16:9 keeps today's 14.222 x 8 exactly).  The
+        # previous values are restored in `close()` so a closed window cannot
+        # leave its aspect on the global config for the rest of the process.
+        # Set only after a successful native init: a failed window must not
+        # leave the process configured for a surface that was never created.
+        self._previous_frame_config = apply_frame_config(w, h)
 
         # Opt-in via environment so a fast record can enable it without scene
         # code; set_post() remains the explicit API.

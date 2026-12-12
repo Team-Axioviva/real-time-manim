@@ -99,12 +99,14 @@ class StaticHeavy(Scene):
         win.close()
 
 
-def render_rtm(cls, name):
+def render_rtm(cls, name, width=1920, height=1080, fps=60):
     """Render one workload with RTM's best settings.
 
     ``RTM_JOBS`` picks the worker processes (``auto``/1/4/8) -- the only knob
     that uses more than one core.  ``RTM_CRF`` should match CE's fixed 23 for a
     like-for-like encode; omit it to keep RTM's default (18).
+    ``width``/``height``/``fps`` are the ``--size``/``--fps`` override; the
+    default 1920x1080@60 is the byte-stable baseline.
     """
     os.makedirs(OUT, exist_ok=True)
     jobs_env = os.environ.get("RTM_JOBS")
@@ -114,18 +116,41 @@ def render_rtm(cls, name):
     crf = os.environ.get("RTM_CRF")
     crf = int(crf) if crf else None
     t0 = time.time()
-    fast_record_scene(cls, os.path.join(OUT, name + ".mp4"), overwrite=True,
-                      cleanup=False, verbose=False, jobs=jobs, crf=crf)
+    result = fast_record_scene(cls, os.path.join(OUT, name + ".mp4"),
+                               width=width, height=height, fps=fps,
+                               overwrite=True, cleanup=False, verbose=False,
+                               jobs=jobs, crf=crf)
     dt = time.time() - t0
-    print("[rtm] %-8s %.2f s  (%.0f ms/frame, %.0f frames)" % (name, dt, dt / (SECONDS * 60) * 1000, SECONDS * 60))
+    frames = int(result.get("frames") or 0)
+    per_frame = (dt / frames * 1000.0) if frames else 0.0
+    print("[rtm] %-8s %.2f s  (%.0f ms/frame, %d frames, %dx%d@%d)"
+          % (name, dt, per_frame, frames, width, height, fps))
     return dt
 
 
-if __name__ == "__main__":
-    which = sys.argv[1] if len(sys.argv) > 1 else "all"
-    jobs = {"vector": Vector, "heavy": Heavy, "text": TextLoad,
-            "static": StaticHeavy}
+def main(argv=None):
+    import argparse
+
+    from real_time_manim.output_format import parse_size
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("which", nargs="?", default="all",
+                        help="vector / heavy / text / static / all")
+    parser.add_argument("--size", default="1920x1080",
+                        help="output size WxH (default 1920x1080)")
+    parser.add_argument("--fps", type=int, default=60,
+                        help="output frame rate (default 60)")
+    args = parser.parse_args(argv)
+    width, height = parse_size(args.size)
+
+    scenes = {"vector": Vector, "heavy": Heavy, "text": TextLoad,
+              "static": StaticHeavy}
     for name in ("vector", "heavy", "text", "static"):
-        if which not in ("all", name):
+        if args.which not in ("all", name):
             continue
-        render_rtm(jobs[name], name)
+        render_rtm(scenes[name], name, width, height, args.fps)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

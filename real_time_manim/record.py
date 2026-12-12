@@ -41,6 +41,7 @@ import tempfile
 import time
 from typing import Any, Callable, Dict, List, Optional, Union
 
+from real_time_manim.output_format import resolve_format
 from real_time_manim.prepare import scene_prepared
 
 
@@ -61,6 +62,25 @@ def _default_out_path() -> str:
 # --------------------------------------------------------------------------
 # scene normalisation
 # --------------------------------------------------------------------------
+
+@contextlib.contextmanager
+def _format_scope(width, height, fps):
+    """Pin the output format for every window this scene opens.
+
+    The encoder is told ``(width, height, fps)`` before the scene runs, so the
+    drawable must resolve to the same trio.  Without this, a scene that writes
+    ``MLWindow(1920, 1080)`` would draw 1080p while a ``--size 1280x720``
+    request pipes 720p, which shears every row.  Restores the previous pin on
+    exit, so nested FrameServer/record calls compose.
+    """
+    from real_time_manim.window import MLWindow
+    previous = MLWindow._format_override
+    MLWindow._format_override = (width, height, fps)
+    try:
+        yield
+    finally:
+        MLWindow._format_override = previous
+
 
 @contextlib.contextmanager
 def _device_selection(device):
@@ -363,7 +383,9 @@ def _worker_advice(want: int, ratio: float) -> Optional[str]:
 
 
 def _parallel_plan(scene, jobs, fps: int, hidden: bool, count_only: bool,
-                   segment, verbose: bool) -> Optional[Dict[str, Any]]:
+                   segment, verbose: bool,
+                   width: int = 1920, height: int = 1080
+                   ) -> Optional[Dict[str, Any]]:
     """``{jobs, scene_ref, n_frames}`` when this record should be split, else None.
 
     Only the explicit forms split: ``jobs=N`` and ``jobs="auto"``.  The default
@@ -395,7 +417,8 @@ def _parallel_plan(scene, jobs, fps: int, hidden: bool, count_only: bool,
             print("[rtm] %s; recording in one pass" % exc)
         return None
     from real_time_manim.frames import FrameServer, _LAST_WINDOWS
-    server = FrameServer(scene, hidden=True)
+    server = FrameServer(scene, width=width, height=height, fps=fps,
+                         hidden=True)
     try:
         # Play-by-play frame count (per-play grids, frozen waits via int()),
         # not round(duration * fps): the two disagree whenever a play's
@@ -410,6 +433,14 @@ def _parallel_plan(scene, jobs, fps: int, hidden: bool, count_only: bool,
             times = []
             n_frames = max(1, int(round(server.duration * fps)))
         n_windows = len(_LAST_WINDOWS)
+        # The swapchain extent is the only size that is guaranteed to match the
+        # frames a worker will pipe; use it (a hidden window normally equals the
+        # request, but a HiDPI/rounding difference here would shear every row).
+        probe = getattr(server, "frame_size", None)
+        if probe:
+            probe_w, probe_h = int(probe[0]), int(probe[1])
+        else:
+            probe_w, probe_h = int(width), int(height)
         # Cost split (see `_record_worker.frame_block`): every worker pays for
         # the frames before its window by evaluating them without drawing them.
         # Time a few frames both ways on the probe's own window to learn what
@@ -461,7 +492,41 @@ def _parallel_plan(scene, jobs, fps: int, hidden: bool, count_only: bool,
             print("[rtm] %s" % advice)
     # Never spawn a worker whose block would be empty.
     return {"jobs": min(want, n_frames), "scene_ref": token,
-            "n_frames": n_frames, "ratio": ratio}
+            "n_frames": n_frames, "ratio": ratio,
+            "width": probe_w, "height": probe_h, "fps": int(fps)}
+
+
+def _check_segment_formats(segments: List[str], width: int, height: int,
+                           fps: int) -> None:
+    """Refuse to concatenate segments that were not encoded alike.
+
+    ``ffmpeg -f concat -c copy`` trusts every segment to share one codec and
+    one frame size; when they do not, the join either fails with a raw ffmpeg
+    message or writes a file whose later frames are garbage.  Each worker
+    writes ``<segment>.format.json`` next to its mp4, so the parent can name the
+    offending worker and both formats instead of leaving the user with a broken
+    video.  The expected trio comes from the probe, which every worker is
+    started with, so a mismatch means a worker ignored or could not honour it.
+    """
+    expected = (int(width), int(height), int(fps))
+    for index, seg in enumerate(segments):
+        side = seg + ".format.json"
+        try:
+            with open(side, encoding="utf-8") as fh:
+                data = json.load(fh)
+            got = (int(data["width"]), int(data["height"]), int(data["fps"]))
+        except (OSError, KeyError, TypeError, ValueError):
+            raise RuntimeError(
+                "worker %d wrote no readable output-format record (%r); "
+                "refusing to concatenate segments whose size/frame rate cannot "
+                "be verified against %dx%d@%d"
+                % (index, side, expected[0], expected[1], expected[2]))
+        if got != expected:
+            raise RuntimeError(
+                "worker %d rendered %dx%d@%d fps but the record is %dx%d@%d "
+                "fps; refusing to concatenate segments of different formats"
+                % (index, got[0], got[1], got[2],
+                   expected[0], expected[1], expected[2]))
 
 
 def _concat_segments(segments: List[str], out_path: str) -> None:
@@ -523,6 +588,7 @@ def _worker_subcaptions(segments: List[str]):
 
 def _fast_record_parallel(scene, out_path: str, *, fps: int, jobs: int,
                           scene_ref: Dict[str, str], n_frames: int,
+                          width: int = 1920, height: int = 1080,
                           ratio: float = 0.0,
                           overwrite: bool, cleanup: bool,
                           verbose: bool,
@@ -587,7 +653,7 @@ def _fast_record_parallel(scene, out_path: str, *, fps: int, jobs: int,
             cmd = [sys.executable, "-m", "real_time_manim._record_worker",
                    scene_ref["kind"], scene_ref["target"], scene_ref["qual"],
                    str(i), str(jobs), str(n_frames), seg, str(fps),
-                   "%.4f" % float(ratio)]
+                   str(width), str(height), "%.4f" % float(ratio)]
             err_path = os.path.join(tmp_dir, "err_%03d.log" % i)
             errs.append(err_path)
             procs.append(subprocess.Popen(
@@ -603,6 +669,7 @@ def _fast_record_parallel(scene, out_path: str, *, fps: int, jobs: int,
                 if os.path.exists(s) and os.path.getsize(s) > 0]
         if not good:
             raise RuntimeError("no worker produced a segment")
+        _check_segment_formats(good, width, height, fps)
         _concat_segments(good, out_path)
 
         sounds = _worker_sounds(good)
@@ -902,7 +969,9 @@ def _run(scene, out_path: str, on_init, on_close,
 def record_scene(scene: Union[type, Any, Callable[[], None]],
                  out_path: Optional[str] = None,
                  *,
-                 fps: int = 60,
+                 fps: Optional[int] = None,
+                 width: Optional[int] = None,
+                 height: Optional[int] = None,
                  overwrite: bool = True,
                  cleanup: bool = True,
                  verbose: bool = True,
@@ -931,7 +1000,12 @@ def record_scene(scene: Union[type, Any, Callable[[], None]],
         omitted.  One window per process is supported; ``_partN`` is reserved
         for a future multi-window backend.
     fps:
-        Capture frame rate passed to ``start_record``.
+        Capture frame rate passed to ``start_record``.  ``None`` uses
+        ``RTM_FPS``, then 60.
+    width / height:
+        Output size.  ``None`` uses ``RTM_RESOLUTION``, then 1920x1080.  The
+        size is pinned on the scene's window so the drawable and the encoder
+        (``-video_size``) agree.
     overwrite:
         When False, refuse to overwrite an existing ``out_path``.
     cleanup:
@@ -974,6 +1048,7 @@ def record_scene(scene: Union[type, Any, Callable[[], None]],
     """
     from real_time_manim.window.recording import resolve_encoder
     resolve_encoder(encoder, crf, preset, bitrate, vaapi_device)  # fail early
+    width, height, fps, _warnings = resolve_format(width, height, fps)
 
     def on_init(win: Any, out: str) -> None:
         win.start_record(out, fps=fps, encoder=encoder, crf=crf, preset=preset,
@@ -983,7 +1058,8 @@ def record_scene(scene: Union[type, Any, Callable[[], None]],
     def on_close(win: Any) -> None:
         win.stop_record()
 
-    with _device_selection(device), scene_prepared(scene):
+    with _format_scope(width, height, fps), _device_selection(device), \
+            scene_prepared(scene):
         return _run(scene,
                     out_path if out_path is not None else _default_out_path(),
                     on_init, on_close, verbose, overwrite, count_only=False,
@@ -993,7 +1069,9 @@ def record_scene(scene: Union[type, Any, Callable[[], None]],
 def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
                       out_path: Optional[str] = None,
                       *,
-                      fps: int = 60,
+                      fps: Optional[int] = None,
+                      width: Optional[int] = None,
+                      height: Optional[int] = None,
                       hidden: bool = True,
                       count_only: bool = False,
                       segment: Optional[tuple] = None,
@@ -1024,7 +1102,12 @@ def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
         Destination ``.mp4`` (pipe mode) or directory (``segment`` BMP mode).
         Defaults to ``~/Downloads/output.mp4`` when omitted (pipe mode).
     fps:
-        Output frame rate passed to ``enable_fast_record``.
+        Output frame rate passed to ``enable_fast_record``.  ``None`` uses
+        ``RTM_FPS``, then 60.
+    width / height:
+        Output size.  ``None`` uses ``RTM_RESOLUTION``, then 1920x1080.  The
+        size is pinned on the scene's window and passed to every frame-parallel
+        worker, so ``-video_size`` and the drawable cannot disagree.
     hidden:
         Build the window hidden and never show it (default True), so an offline
         capture never pops a window onto the desktop.  Pass False to watch.
@@ -1083,6 +1166,7 @@ def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
     """
     from real_time_manim.window.recording import resolve_encoder
     jobs = _jobs_from_env(jobs)
+    width, height, fps, _warnings = resolve_format(width, height, fps)
     settings = None
     if not count_only:
         _t0 = time.perf_counter()
@@ -1109,13 +1193,14 @@ def fast_record_scene(scene: Union[type, Any, Callable[[], None]],
 
     settings = resolve_encoder(encoder, crf, preset, bitrate, vaapi_device)
 
-    with _device_selection(device), scene_prepared(scene):
+    with _format_scope(width, height, fps), _device_selection(device), \
+            scene_prepared(scene):
         plan = _parallel_plan(scene, jobs, fps, hidden, count_only, segment,
-                               verbose)
+                               verbose, width=width, height=height)
         if plan is not None:
             return _stamp(_fast_record_parallel(
                 scene, out_path if out_path is not None else _default_out_path(),
-                fps=fps, overwrite=overwrite, cleanup=cleanup, verbose=verbose,
+                overwrite=overwrite, cleanup=cleanup, verbose=verbose,
                 encoder_settings=settings, **plan))
 
         def on_init(win: Any, out: str) -> None:

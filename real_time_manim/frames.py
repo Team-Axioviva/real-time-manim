@@ -49,17 +49,27 @@ def _repo_root():
 class FrameServer:
     """A prepared scene whose every frame can be produced on demand."""
 
-    def __init__(self, scene_cls, width=1920, height=1080,
+    def __init__(self, scene_cls, width=1920, height=1080, fps=None,
                  max_workers=4, max_pending=32, hidden=True, device=None):
+        from real_time_manim.output_format import resolve_format
         from real_time_manim.window import MLWindow
+
+        # The server owns the output format: the caller asked for this size, so
+        # the window the scene builds must be the same size (otherwise the
+        # framebuffer it hands back would not be the one requested).  fps=None
+        # means "whatever the window resolves" (RTM_FPS or 60), which is why
+        # the override keeps it None.
+        width, height, _fps, _warnings = resolve_format(width, height, fps)
 
         prev_mode = MLWindow._schedule_mode
         prev_hidden = MLWindow._hidden_default
+        prev_format = MLWindow._format_override
         MLWindow._schedule_mode = True          # play() records, never draws
         # Build the scene's windows hidden: preparing a FrameServer, exporting
         # frames and grabbing pixels are offline work and must not pop a window
         # up.  Only show_frame() reveals it (see set_visible below).
         MLWindow._hidden_default = bool(hidden)
+        MLWindow._format_override = (width, height, fps)
         _LAST_WINDOWS.clear()
         try:
             from real_time_manim.record import scene_lifecycle, _device_selection
@@ -72,9 +82,13 @@ class FrameServer:
         finally:
             MLWindow._schedule_mode = prev_mode
             MLWindow._hidden_default = prev_hidden
+            MLWindow._format_override = prev_format
         if not _LAST_WINDOWS:
             raise RuntimeError("scene did not create an MLWindow")
         self.window = _LAST_WINDOWS[-1]
+        # The window may have resolved an environment rate; expose what this
+        # server actually produces so callers never guess 60.
+        self.fps = int(getattr(self.window, "fps", _fps))
         self._bind_raw_readback()
         self.timeline = self.window.build_timeline()
         # Forward walks (worker parallel record, frame export, preview scrub)
@@ -188,14 +202,15 @@ class FrameServer:
         return bytes(buf), w, h, row_bytes
 
     # -- frames -------------------------------------------------------------
-    def frame_times(self, fps=60):
+    def frame_times(self, fps=None):
         """Every frame's evaluation time, exactly as ``play()`` would write it.
 
         The list comes from ``Timeline.frame_times`` (per-play local grids,
         frozen waits counted like CE), so a frame index means the same thing
         to the preview, the exporter, ``render_mp4`` and the parallel workers.
+        ``fps=None`` uses this server's own rate.
         """
-        return self.timeline.frame_times(fps)
+        return self.timeline.frame_times(self.fps if fps is None else fps)
 
     def render_frame(self, t, readback=False):
         """Draw frame at ``t`` into the window.  ~10 ms, O(1) in t.

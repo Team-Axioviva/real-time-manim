@@ -28,7 +28,7 @@ def _window():
         import real_time_manim.vulkan_bind as vb
     except Exception as exc:                       # pragma: no cover
         pytest.skip(f"Vulkan DLL unavailable: {exc}")
-    return vb.MLWindow(400, 200)
+    return vb.MLWindow(640, 360)
 
 
 def _drawn(renderer, mob, transforming=False):
