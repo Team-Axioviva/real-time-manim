@@ -100,7 +100,7 @@ class QualityTiersDemo(Scene):
             Text("-qp    2560x1440 @ 60", font_size=32, color=GREY_B),
             Text("-qk    3840x2160 @ 60", font_size=32, color=GREY_B),
         ).arrange(DOWN, buff=0.28, aligned_edge=LEFT)   #五档画质从上到下排好
-        note = Text("RTM = 1920x1080 @ 60 only", font_size=34,
+        note = Text("RTM: no tiers - size and fps are explicit", font_size=34,
                     color=ORANGE).to_edge(DOWN, buff=0.7)   #RTM 只有这一档
         self.add(rows)   #把五档画质放进场景
         win.play(FadeIn(rows, shift=UP * 0.2), run_time=0.8)   #五档画质淡入
@@ -109,13 +109,13 @@ class QualityTiersDemo(Scene):
         win.close()   #关闭 RTM 窗口
 ```
 
-这段代码在做什么：把 `-ql` 到 `-qk` 五个画质档位（分辨率 @ 帧率）排成一列淡入上屏，`-qh` 高亮标黄——它就是 RTM 的固定输出档；最后在画面底部写出「RTM = 1920x1080 @ 60 only」。
+这段代码在做什么：把 `-ql` 到 `-qk` 五个画质档位（分辨率 @ 帧率）排成一列淡入上屏，`-qh` 高亮标黄——它对应 ManimCE 的默认档；最后在画面底部写出「RTM: no tiers - size and fps are explicit」。
 
-看这条视频记住一件事就够了：**RTM 不分档**，传什么尺寸/帧率都会被强制纠正成 1080p60（强制提示的实拍见 [05-RTM的录制与窗口参数](05-RTM的录制与窗口参数.md) 的 `MLWindow` 样例）。
+看这条视频记住一件事就够了：**RTM 不分档**：尺寸/帧率直接用 `MLWindow(w, h, fps=)` 或 `fast_record_scene(width=, height=, fps=)`（实拍见 [05-RTM的录制与窗口参数](05-RTM的录制与窗口参数.md) 的 `MLWindow` 样例）。
 
 <video src="assets/RTM output/04-ManimCE命令行速查-quality_tiers.mp4" controls width="560"></video>
 
-> 提醒：`-q` 档位和 `--fps` 在 RTM 里没有任何入口；你在 `MLWindow(w, h)` 或 `fast_record_scene(fps=...)` 里填的值只起到「触发一行强制提示」的作用。想要低清预览快点出片，只能渲完用 ffmpeg 缩。
+> 提醒：`-q` 档位和 `--fps` 在 RTM 里没有对应参数——尺寸和帧率是**显式**的：`MLWindow(w, h, fps=...)` 或 `fast_record_scene(width=, height=, fps=)` 给什么就出什么（任意偶数 320–7680 px、整数 1–240 fps）。想要快速低清预览，直接用更小的 `width=`/`height=` 录。
 
 #### 样例：命令行 ↔ RTM 调用
 

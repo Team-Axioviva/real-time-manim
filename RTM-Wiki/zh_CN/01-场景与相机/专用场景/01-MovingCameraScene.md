@@ -66,7 +66,7 @@ class CameraClassDemo(MovingCameraScene):
 
 <video src="assets/RTM output/01-MovingCameraScene-camera_class.mp4" controls width="560"></video>
 
-> 提醒：`MLWindow(960, 540)` 会被强制纠正成 1920×1080 并打印一行提示，不是报错，不用改尺寸。
+> 提醒：`MLWindow(960, 540)` 就真的出 960×540；矩阵外的尺寸会打印一行提示，不是报错。
 >
 > 两行标签放在方块**里面**（世界坐标），镜头推近时它们会跟着一起放大，这正是“镜头确实在动”的证据。
 >

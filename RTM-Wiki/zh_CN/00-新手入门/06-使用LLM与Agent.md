@@ -28,7 +28,7 @@ Hard facts (do not contradict these):
     fast_record_scene(SceneClass, "out.mp4")   # offline, no window, frame-exact
     record_scene(SceneClass, "out.mp4")        # visible window, wall-clock
 - Every scene must create an MLWindow inside construct():
-    win = MLWindow(960, 540)   # size is force-corrected to 1920x1080
+    win = MLWindow(960, 540)   # 1920x1080@60 是默认值；w、h、fps= 可选别的
     win.scene = self           # REQUIRED binding
     win.play(...)              # playback goes through the window, not self.play
     win.close()                # REQUIRED, or nothing is flushed

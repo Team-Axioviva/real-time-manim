@@ -50,9 +50,9 @@ But manim's own LaTeX / Text / image pipeline is still running, and the director
 | --- | --- | --- | --- |
 | `enable_gui` | `bool` | `False` | not wired up (the DearPyGUI control panel; RTM does not have it) |
 | `gui_location` | `tuple[int,...]` | `(0,0)` | not wired up |
-| `fullscreen` | `bool` | `False` | not wired up: the recorded output is always a 1920×1080 frame, regardless of whether the window is fullscreen |
+| `fullscreen` | `bool` | `False` | not wired up: the recorded output is the `MLWindow(w, h)` size, regardless of whether the window is fullscreen |
 | `window_position` | `str` | `UR` | not wired up: RTM does not manage the window position (the popup position follows the system) |
-| `window_size` | `str \| tuple` | `default` | not wired up: the window size = the two parameters of `MLWindow(w, h)`, and only 1920×1080 |
+| `window_size` | `str \| tuple` | `default` | not wired up: the window size = the two parameters of `MLWindow(w, h)` (any even 320–7680 px) |
 | `window_monitor` | `int` | `0` | not wired up (which monitor to render on) |
 | `force_window` | `bool` | `False` | not wired up: to open a window use `fast_record_scene(hidden=False)` or `record_scene` |
 | `enable_wireframe` | `bool` | `False` | not wired up (wireframe debug) |
@@ -69,7 +69,7 @@ But manim's own LaTeX / Text / image pipeline is still running, and the director
 | --- | --- | --- |
 | Specify the output file | `fast_record_scene(..., out_path="my.mp4")` | the `out_path` sample in [05](05-RTM-Record-and-Window-Options.md) |
 | Output to a subdirectory | `out_path="clips/my.mp4"` (directory created automatically) | same as above |
-| Window size | `MLWindow(w, h)` (only 1920×1080) | the `MLWindow` sample in [05](05-RTM-Record-and-Window-Options.md) |
+| Window size | `MLWindow(w, h)` (any even 320–7680 px) | the `MLWindow` sample in [05](05-RTM-Record-and-Window-Options.md) |
 | Window visibility | `fast_record_scene(..., hidden=...)` | same as above |
 | Watch while rendering / live recording | `record_scene(...)` | the `record_scene` sample in [05](05-RTM-Record-and-Window-Options.md) |
 | Keep the manim temporary directory | `fast_record_scene(..., cleanup=False)` | [05](05-RTM-Record-and-Window-Options.md) |

@@ -183,7 +183,7 @@ if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
 
 `fps=30` वाला रन कंसोल पर `[rtm] forcing 60 fps: RTM supports high quality only (asked for 30)` प्रिंट करता है, फिर भी क्लिप 60fps पर बनाता है — इसलिए वीडियो में दोनों क्लिप प्रत्येक 114 फ़्रेम / 1.90s हैं, फ़्रेम-दर-फ़्रेम संरेखित, केवल लेबल टेक्स्ट अलग है।
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps-60.mp4" controls width="560"></video>
 
 > नोट: अगर आप 30fps क्लिप चाहते हैं, तो पहले 60fps पर रेंडर करें, फिर `ffmpeg -i in.mp4 -r 30 out.mp4` से कन्वर्ट करें — सीधे `fps=30` भरने से आपको केवल एक पंक्ति का संकेत मिलता है। यही `MLWindow` के `w`/`h` पर लागू होता है: 1920×1080 के अलावा कोई भी अनुरोध बाध्य-रूप से सुधारा जाता है (अगले अनुभाग में वास्तविक फुटेज है)।
 
@@ -281,7 +281,7 @@ if __name__ == "__main__" and ("record_scene" in sys.argv[1:] or not sys.argv[1:
 ### `MLWindow(w, h, hidden)` (विंडो और फ़्रेम)
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | पैरामीटर | प्रकार | डिफ़ॉल्ट | विवरण |
@@ -306,7 +306,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   # विंडो पैरामीटर: आकार + छिपी है या नहीं
+    SIZE = "MLWindow(960, 540)"   # विंडो पैरामीटर: आकार + छिपी है या नहीं
     W, H = 960, 540   # विंडो आकार: कोई भी अन्य मान 1920x1080 में बाध्य-रूप से सुधारा जाता है
 
     def construct(self):
@@ -322,20 +322,20 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   # 4K + दृश्यमान विंडो का अनुरोध: फिर भी 1920x1080 में बाध्य-रूप से सुधारा जाता है
-    W, H = 3840, 2160   # 4K आकार: केवल बाध्य-सुधार संकेत ट्रिगर करने के लिए
+    SIZE = "MLWindow(1080, 1080)"   # 4K + दृश्यमान विंडो का अनुरोध: फिर भी 1920x1080 में बाध्य-रूप से सुधारा जाता है
+    W, H = 1080, 1080   # 4K आकार: केवल बाध्य-सुधार संकेत ट्रिगर करने के लिए
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
     fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   # hidden=True: विंडो कभी नहीं खुलती
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   # hidden=False: रेंडर करते समय विंडो खोलें
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   # hidden=False: रेंडर करते समय विंडो खोलें
 ```
 
 यह कोड क्या करता है: `MLWindowDemo` लेबल पर `MLWindow(960, 540)` का अनुरोध प्रिंट करता है, और `MLWindowBig` `MLWindow(3840, 2160)` का अनुरोध करता है; दोनों रिकॉर्डिंग एक बार `hidden=True` (कोई पॉपअप नहीं) और एक बार `hidden=False` (पॉपअप) से करते हैं।
 
 कंसोल प्रत्येक बार एक बाध्य-सुधार संकेत प्रिंट करता है; वीडियो में दोनों क्लिप लेबल टेक्स्ट के अलावा पूरी तरह समान हैं: 540p का अनुरोध 1080p पाता है, 4K का अनुरोध भी 1080p पाता है, और विंडो खुलती है या नहीं इससे चित्र प्रभावित नहीं होता।
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow-540.mp4" controls width="560"></video>
 
 > नोट:
 >

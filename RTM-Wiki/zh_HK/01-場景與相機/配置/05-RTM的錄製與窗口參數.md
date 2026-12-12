@@ -281,7 +281,7 @@ if __name__ == "__main__" and ("record_scene" in sys.argv[1:] or not sys.argv[1:
 ### `MLWindow(w, h, hidden)`（窗口與畫幅）
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | 參數 | 類型 | 默認值 | 説明 |
@@ -306,7 +306,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   #窗口參數：尺寸 + 是否隱藏
+    SIZE = "MLWindow(960, 540)"   #窗口參數：尺寸 + 是否隱藏
     W, H = 960, 540   #窗口尺寸：改別的值會被強制糾正成 1920x1080
 
     def construct(self):
@@ -322,13 +322,13 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   #請求 4K + 可見窗口：照樣被糾正成 1920x1080
-    W, H = 3840, 2160   #4K 尺寸：只用來觸發強制糾正提示
+    SIZE = "MLWindow(1080, 1080)"   #請求 4K + 可見窗口：照樣被糾正成 1920x1080
+    W, H = 1080, 1080   #4K 尺寸：只用來觸發強制糾正提示
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
     fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   #hidden=True：窗口從不彈出
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   #hidden=False：邊渲邊彈窗
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   #hidden=False：邊渲邊彈窗
 ```
 
 這段代碼在做什麼：`MLWindowDemo` 把 `MLWindow(960, 540)` 的請求打在標籤上、`MLWindowBig` 請求 `MLWindow(3840, 2160)`，兩次錄製一次 `hidden=True`（不彈窗）一次 `hidden=False`（會彈窗）。

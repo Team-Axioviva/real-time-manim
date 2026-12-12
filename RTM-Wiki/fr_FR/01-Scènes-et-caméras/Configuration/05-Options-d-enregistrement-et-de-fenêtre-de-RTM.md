@@ -183,7 +183,7 @@ Ce que fait ce code : la seule différence entre les deux clips est `fps=30` / `
 
 L’exécution avec `fps=30` affiche `[rtm] forcing 60 fps: RTM supports high quality only (asked for 30)` dans la console, puis produit quand même le clip à 60 fps — ainsi, dans la vidéo, les deux clips font chacun 114 images / 1,90 s, alignés image par image, seul le texte de l’étiquette diffère.
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps-60.mp4" controls width="560"></video>
 
 > Remarque : si vous voulez un clip à 30 fps, effectuez d’abord le rendu à 60 fps, puis convertissez avec `ffmpeg -i in.mp4 -r 30 out.mp4` — saisir directement `fps=30` ne vous donne qu’une ligne d’indication. Il en va de même pour `w`/`h` de `MLWindow` : toute demande autre que 1920×1080 est corrigée de force (la section suivante contient des images réelles).
 
@@ -281,7 +281,7 @@ La durée de la vidéo de sortie correspond à la lecture réelle.
 ### `MLWindow(w, h, hidden)` (fenêtre et image)
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | Paramètre | Type | Défaut | Description |
@@ -306,7 +306,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   # paramètres de fenêtre : taille + caractère caché
+    SIZE = "MLWindow(960, 540)"   # paramètres de fenêtre : taille + caractère caché
     W, H = 960, 540   # taille de fenêtre : toute autre valeur est corrigée de force en 1920x1080
 
     def construct(self):
@@ -322,20 +322,20 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   # demande 4K + fenêtre visible : toujours corrigée de force en 1920x1080
-    W, H = 3840, 2160   # taille 4K : utilisée uniquement pour déclencher l’indication de correction forcée
+    SIZE = "MLWindow(1080, 1080)"   # demande 4K + fenêtre visible : toujours corrigée de force en 1920x1080
+    W, H = 1080, 1080   # taille 4K : utilisée uniquement pour déclencher l’indication de correction forcée
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
     fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   # hidden=True : la fenêtre ne s’affiche jamais
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   # hidden=False : afficher une fenêtre pendant le rendu
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   # hidden=False : afficher une fenêtre pendant le rendu
 ```
 
 Ce que fait ce code : `MLWindowDemo` affiche la demande `MLWindow(960, 540)` sur l’étiquette, et `MLWindowBig` demande `MLWindow(3840, 2160)` ; les deux enregistrements utilisent une fois `hidden=True` (aucune fenêtre) et une fois `hidden=False` (affichage d’une fenêtre).
 
 La console affiche une indication de correction forcée à chaque fois ; dans la vidéo, les deux clips sont complètement identiques hormis le texte de l’étiquette : une demande de 540p obtient du 1080p, une demande de 4K obtient toujours du 1080p, et l’affichage ou non d’une fenêtre n’affecte pas l’image.
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow-540.mp4" controls width="560"></video>
 
 > Remarque :
 >

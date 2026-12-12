@@ -516,7 +516,7 @@ def enable_fast_record(self, path, fps=60, segment=None, hidden=True,
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | —（必填） | MP4 输出路径（管道模式），或 `segment` 模式下的 BMP 帧目录 |
-| `fps` | `int` | `60` | 帧率；非 60 被强制成 `SUPPORTED_FPS` 并打印提示 |
+| `fps` | `int \| None` | `None` → 60 | 帧率；整数 1–240，矩阵外打印一行提示 |
 | `segment` | `tuple \| None` | `None` | `(start_frame, end_frame)` → BMP 目录模式 |
 | `hidden` | `bool` | `True` | 隐藏窗口（win32 下 `ShowWindow(SW_HIDE)`） |
 | `count_only` | `bool` | `False` | 只数帧：不采集、不做 GPU 渲染 |

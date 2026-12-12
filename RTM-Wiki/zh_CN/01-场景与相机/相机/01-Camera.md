@@ -98,7 +98,7 @@ class BackgroundDemo(Scene):
 >
 > - 背景色随时可改、随时生效，做「换色转场」不用额外动画。
 > - `background_opacity` 只是记录在相机上的一个数，导出视频时会被丢掉——想做半透明效果，请给 mobject 本身设 `fill_opacity`，别指望背景变淡。
-> - `MLWindow(960, 540)` 会被强制纠正成 1920×1080 并打印一行提示，这不是报错。
+> - `MLWindow(960, 540)` 就真的出 960×540，矩阵外的尺寸只打印一行提示，不是报错。
 
 ### Camera.is_in_frame(mobject)
 

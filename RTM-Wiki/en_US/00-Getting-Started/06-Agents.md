@@ -8,7 +8,7 @@ real-time-manim is a young project: general-purpose LLMs (ChatGPT, Claude, etc.)
 | --- | --- |
 | All ManimCE classes, animations, colors (RTM bundles ManimCE 0.21.0 — the namespace is identical) | The window layer: `MLWindow`, `win.play`, `win.scene`, `win.close` |
 | Writing Python, reading tracebacks | RTM has **no manim CLI** — you render via `fast_record_scene` |
-| Everything in generic Manim tutorials | RTM rules: fixed 1920×1080@60, Vulkan, typst routing |
+| Everything in generic Manim tutorials | RTM rules: output defaults to 1920×1080@60 (configurable), Vulkan, typst routing |
 
 Bottom line: **don't make it relearn ManimCE — only fill in the RTM layer**. Here it is.
 
@@ -28,7 +28,7 @@ Hard facts (do not contradict these):
     fast_record_scene(SceneClass, "out.mp4")   # offline, no window, frame-exact
     record_scene(SceneClass, "out.mp4")        # visible window, wall-clock
 - Every scene must create an MLWindow inside construct():
-    win = MLWindow(960, 540)   # size is force-corrected to 1920x1080
+    win = MLWindow(960, 540)   # 1920x1080@60 is the default; w, h, fps= choose another
     win.scene = self           # REQUIRED binding
     win.play(...)              # playback goes through the window, not self.play
     win.close()                # REQUIRED, or nothing is flushed
@@ -75,7 +75,7 @@ from real_time_manim import *
 
 class MyScene(Scene):
     def construct(self):
-        win = MLWindow(960, 540)   # create an RTM window (size is force-corrected to 1920x1080)
+        win = MLWindow(960, 540)   # create an RTM window (1920x1080@60 by default; w, h, fps= choose another)
         win.scene = self   # bind the scene to the window (required)
         sq = Square(color=BLUE).set_fill(BLUE, 0.5)
         win.play(Create(sq), run_time=1.0)   # draw the square over 1 second
