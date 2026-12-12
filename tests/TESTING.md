@@ -75,6 +75,30 @@ Two kinds, and the difference matters:
 A pixel is lit above luma 55. `missing` is tighter than `extra` on purpose:
 losing ink (a dropped shape, a vanished label) is the failure that matters.
 
+* **Whole-wiki parity** -- `scripts/wiki_parity.py` pairs every clip the manual
+  embeds (`RTM-Wiki/<lang>/**/assets/RTM output/*.mp4`) with its ManimCE twin,
+  checks the two are *frame-aligned* (size, frame count, rate) and diffs them
+  frame by frame at 480x270. The number is the mean absolute RGB difference the
+  wiki README quotes, and a frame over **4.0** is counted as bad. The twins
+  (`ManimCE output/`) are gitignored, so this runs against a working tree that
+  has them (`--wiki DIR`), not in CI; `--fill` renders a missing twin through
+  the dev-only `tools/` checkout (twin scripts + `manimce_shim`).
+
+  ```bash
+  python scripts/wiki_parity.py --wiki /path/to/RTM-Wiki --json out/parity.json
+  python scripts/wiki_parity.py --tree zh_CN --only 04-图形 --worst-dir out/parity
+  ```
+
+  Measured 2026-12-12 on the reference laptop: 407 pairs per tree (431 zh_CN
+  clips, 6 legacy `sample.mp4` excluded), **0** frame-count or size mismatches,
+  median 0.21, and only two clips with any frame over 4.0 -- one is the caption
+  ghost in issue #162, the other is text rasterisation (Typst vs Pango). The
+  unpaired clips are reported with a reason (`sample.mp4`, stray, no CE twin
+  script, or "twin script produced no file"), because a silent 5 % coverage
+  loss is exactly how "the wiki matches CE" becomes untrue.
+  `tests/test_wiki_parity.py` pins the three twin-naming rules and the metric
+  without needing the wiki.
+
 ## 5. Performance
 
 * **The table** -- `scripts/bench/compare.py` runs RTM and ManimCE
@@ -158,7 +182,7 @@ this machine run RTM at all" in a minute.
 | --- | --- | --- |
 | **Leak** | `construct → close` N times in one process, assert RSS does not climb | needs a long run; `stress` only measures one peak |
 | **Concurrency** | two `jobs` workers writing the same media cache / TeX file at once | only the decision layer is tested today |
-| **Parity runner** | paired scenes (one `manim.Scene`, one RTM) + `metrics.compare` in `run.py` | needs a CE environment and the paired scenes written |
+| **Parity runner** | paired *bench* scenes (one `manim.Scene`, one RTM) + `metrics.compare` in `run.py` | needs a CE environment and the paired scenes written. The wiki samples are already covered by `scripts/wiki_parity.py` |
 
 ## Adding a test
 
