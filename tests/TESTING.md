@@ -91,11 +91,16 @@ losing ink (a dropped shape, a vanished label) is the failure that matters.
 
   Measured 2026-12-12 on the reference laptop: 407 pairs per tree (431 zh_CN
   clips, 6 legacy `sample.mp4` excluded), **0** frame-count or size mismatches,
-  median 0.21, and only two clips with any frame over 4.0 -- one is the caption
-  ghost in issue #162, the other is text rasterisation (Typst vs Pango). The
-  unpaired clips are reported with a reason (`sample.mp4`, stray, no CE twin
-  script, or "twin script produced no file"), because a silent 5 % coverage
-  loss is exactly how "the wiki matches CE" becomes untrue.
+  median 0.21, and only two clips with any frame over 4.0. Both are the same
+  phenomenon and neither is a rendering defect: a dense `NumberPlane`/`Surface`
+  drawn as thousands of 1-px curves, where a sub-pixel rasterisation difference
+  lands on almost every line. Checked by hand on the worst one
+  (`05-线性变换场景-nonlinear`, mean 4.88): the caption's strong-yellow row
+  profile is identical in RTM and CE (79-113 in both), and the per-row diff is
+  spread over the plane, not the text. The unpaired clips are reported with a
+  reason (`sample.mp4`, stray, no CE twin script, or "twin script produced no
+  file"), because a silent 5 % coverage loss is exactly how "the wiki matches
+  CE" becomes untrue.
   `tests/test_wiki_parity.py` pins the three twin-naming rules and the metric
   without needing the wiki.
 
