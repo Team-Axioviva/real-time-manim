@@ -52,7 +52,12 @@ Three states, all measured on one machine:
 | --- | --- |
 | none (no TeX, no `typst`) | **1263 passed / 144 skipped / 0 failed** |
 | `pip install "real-time-manim[typst]"` | **1309 passed / 98 skipped / 0 failed** |
-| TeX (`standalone` + `preview` + `dvisvgm`) | the 72 formula tests and the 11 cross-checks in `test_typst_support.py` run too |
+| Typst **and** TeX (the `nix-shell` recipe above) | **1392 passed / 15 skipped / 0 failed** |
+
+With a TeX install, the 15 remaining skips are: 6 `play02_text_diff_verdict` cases that need the
+wiki's sample videos, 1 Windows-only `user32` prototype test, 1 `run_all.py` batch script, and the
+three opt-ins (`RTM_BASELINE`, `RTM_PERF`, the wiki-video pack).  Nothing is skipped for a missing
+formula backend any more.
 
 The Typst route is the no-TeX alternative, and it is not a full substitute: it covers only the
 `MathTex` subset its converter recognises, so `Tex`, `Brace.get_text`, `Matrix`, `BulletedList` and
