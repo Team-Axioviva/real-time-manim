@@ -81,7 +81,7 @@ if __name__ == "__main__" and ("out_path" in sys.argv[1:] or not sys.argv[1:]):
 
 # ===== Sample: fps =========================================================
 class FpsDemo(Scene):
-    FPS = 30   # requested frame rate: change it to 60 and the forced correction is not triggered
+    FPS = 30   # requested frame rate: 30 really renders 30 fps (half the frames of 60)
 
     def construct(self):
         win = MLWindow(960, 540)   # create an RTM window
@@ -100,14 +100,14 @@ class FpsDemo60(FpsDemo):
 
 
 if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
-    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   # fps=30: prints "[rtm] forcing 60 fps" and then renders anyway
+    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   # fps=30: renders at 30 fps (the frame grid follows too)
     fast_record_scene(FpsDemo60, out_path="fps_60.mp4", fps=60, verbose=True)   # fps=60: does not trigger the hint
 
 
 # ===== Sample: MLWindow's w / h / hidden ===================================
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   # window parameters: size + whether hidden
-    W, H = 960, 540   # window size: any other value is force-corrected to 1920x1080
+    SIZE = "MLWindow(960, 540)"   # the window size IS the output size (even side, 320-7680)
+    W, H = 960, 540   # ask for 960x540: really renders 960x540
 
     def construct(self):
         win = MLWindow(self.W, self.H)   # create an RTM window: "w" / "h" are exactly these two parameters
@@ -122,8 +122,8 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   # request 4K + visible window: still force-corrected to 1920x1080
-    W, H = 3840, 2160   # 4K size: only used to trigger the forced-correction hint
+    SIZE = "MLWindow(1080, 1080)"   # 1:1 instead: the manim frame width follows the pixel aspect (8 * w / h)
+    W, H = 1080, 1080   # square output: to_edge(UP) / centring still land where ManimCE puts them
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
@@ -166,8 +166,12 @@ if __name__ == "__main__" and "probes" in sys.argv[1:]:
 OUTPUTS = [
     ("05-RTM-Record-and-Window-Options-scene_forms", ["scene_class", "scene_instance", "scene_callable"]),
     ("05-RTM-Record-and-Window-Options-out_path", ["clips/demo"]),
-    ("05-RTM-Record-and-Window-Options-fps", ["fps_30", "fps_60"]),
-    ("05-RTM-Record-and-Window-Options-mlwindow", ["mlwin_small", "mlwin_big"]),
+    # frame rate / size differ, so each clip is its own page video: a 30 fps
+    # and a 60 fps clip cannot be concatenated, nor can 960x540 with 1080x1080.
+    ("05-RTM-Record-and-Window-Options-fps-30", ["fps_30"]),
+    ("05-RTM-Record-and-Window-Options-fps-60", ["fps_60"]),
+    ("05-RTM-Record-and-Window-Options-mlwindow-540", ["mlwin_small"]),
+    ("05-RTM-Record-and-Window-Options-mlwindow-1080", ["mlwin_big"]),
     ("05-RTM-Record-and-Window-Options-record_scene", ["record_scene"]),
 ]
 

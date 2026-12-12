@@ -18,7 +18,7 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | --- | --- | --- | --- |
 | `scene` | `Scene` class / instance / no-arg callable | —(required) | the scene to run. **Accepts**: a scene class (most common), a scene instance, any function that takes no arguments (see sample) |
 | `out_path` | `str \| None` | `None` → `~/Downloads/output.mp4` | the **file path** of the output `.mp4` (not a directory template); subdirectories are created automatically; when one scene opens several windows, later windows get `_partN` appended |
-| `fps` | `int` | `60` | output frame rate. **Only 60 is accepted**: anything else prints `[rtm] forcing 60 fps` and then renders at 60 anyway (see sample) |
+| `fps` | `int \| None` | `None` → 60 | output frame rate, any integer 1–240. It drives both the encoder's `-framerate` and the per-play frame grid; a rate outside the tested set prints one warning, a non-integer / <1 / >240 raises `OutputFormatError` (see sample) |
 | `hidden` | `bool` | `True` | **Accepts** `True` (the window never pops up, offline at full speed) / `False` (pop up a window while rendering) |
 | `count_only` | `bool` | `False` | probe mode: count frames only, no capture, no GPU rendering, no files written |
 | `segment` | `tuple \| None` | `None` | `(start_frame, end_frame)` exports a **BMP directory** by frame range (`out_path` becomes a directory), instead of a single MP4 |
@@ -159,9 +159,9 @@ The video embedded in the page is this file itself (finally published per the na
 > - When `out_path` is not passed it writes to `~/Downloads/output.mp4` by default, and it is easy to fill up your desktop downloads directory by accident — it is better to give a path explicitly every time.
 > - In a multi-window scene the second window writes `xxx_part2.mp4`; don't let it clash with a file name you gave yourself.
 
-#### Sample: `fps` (frame rate, only 60)
+#### Sample: `fps` (configurable)
 
-The same scene requests `fps=30` and `fps=60` and records one clip each: a request of 30 is force-corrected to 60 and a hint is printed, and the two clips' frame counts and durations are exactly the same.
+The same scene requests `fps=30` and `fps=60` and records one clip each. **Both are honoured**: 30 fps is 57 frames, 60 fps is 114 frames, and both last 1.90 s. The frame grid (`ce_frame_count`) follows the rate too, so `scene.time` and the animation pacing follow it -- this is not a 60 fps clip played fast or slow.
 
 ```python
 import sys
@@ -171,7 +171,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class FpsDemo(Scene):
-    FPS = 30   # requested frame rate: change it to 60 and the forced correction is not triggered
+    FPS = 30   # requested frame rate: 30 really renders 30 fps (half the frames of 60)
 
     def construct(self):
         win = MLWindow(960, 540)   # create an RTM window
@@ -190,17 +190,21 @@ class FpsDemo60(FpsDemo):
 
 
 if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
-    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   # fps=30: prints "[rtm] forcing 60 fps" and then renders anyway
-    fast_record_scene(FpsDemo60, out_path="fps_60.mp4", fps=60, verbose=True)   # fps=60: does not trigger the hint
+    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   # fps=30: renders at 30 fps (the frame grid follows too)
+    fast_record_scene(FpsDemo60, out_path="fps_60.mp4", fps=60, verbose=True)   # fps=60: same scene, 114 frames
 ```
 
-What this code does: the only difference between the two clips is `fps=30` / `fps=60` in the call (the scene only prints the number on the label).
+What this code does: the two calls differ only in `fps=30` / `fps=60` (the scene just puts the number on the label). The difference is entirely on the time axis: the 30 fps clip is 57 frames over 1.90 s, the 60 fps one is 114, and the motion takes the same time on screen.
 
-The `fps=30` run prints `[rtm] forcing 60 fps: RTM supports high quality only (asked for 30)` to the console, then still produces the clip at 60fps — so in the video the two clips are 114 frames / 1.90s each, aligned frame by frame, with only the label text differing.
+30 fps (1920×1080, 57 frames):
 
-<video src="assets/RTM output/05-RTM-Record-and-Window-Options-fps.mp4" controls width="560"></video>
+<video src="assets/RTM output/05-RTM-Record-and-Window-Options-fps-30.mp4" controls width="560"></video>
 
-> Note: if you want a 30fps clip, render at 60fps first, then convert with `ffmpeg -i in.mp4 -r 30 out.mp4` — filling in `fps=30` directly only gets you one line of hint. The same applies to `MLWindow`'s `w`/`h`: any request other than 1920×1080 is force-corrected (the next section has real footage).
+60 fps (1920×1080, 114 frames):
+
+<video src="assets/RTM output/05-RTM-Record-and-Window-Options-fps-60.mp4" controls width="560"></video>
+
+> Note: an untested integer (75, say) still renders and prints one `[rtm] 75 fps is outside the tested rates ...` line; a non-integer, <1 or >240 raises `OutputFormatError` instead of quietly becoming 60.
 
 #### Sample: `count_only` / `segment` / `overwrite` / `cleanup` / `verbose` (no clip)
 
@@ -247,7 +251,7 @@ def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
 | --- | --- | --- | --- |
 | `scene` | `Scene` class / instance / no-arg callable | —(required) | the scene to run, the three forms are the same as `fast_record_scene` |
 | `out_path` | `str \| None` | `None` → `~/Downloads/output.mp4` | the output `.mp4` file path, same as above |
-| `fps` | `int` | `60` | capture frame rate (a background thread grabs the window at this rate); likewise only 60 is supported |
+| `fps` | `int \| None` | `None` → the window's rate (60) | capture frame rate; any integer 1–240, an untested rate warns once |
 | `overwrite` | `bool` | `True` | same as `fast_record_scene` |
 | `cleanup` | `bool` | `True` | same as `fast_record_scene` |
 | `verbose` | `bool` | `True` | same as `fast_record_scene` |
@@ -405,7 +409,7 @@ def __init__(self, w=1920, h=1080, hidden=None, device=None):
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `w` | `int` | `1920` | window/framebuffer width = RTM's "resolution". **Only 1920 is accepted**: passing anything else prints `[rtm] forcing 1920x1080` and then force-corrects |
+| `w` | `int \| None` | `None` → 1920 | output width in pixels; any even 320–7680 is accepted (odd sides, <320, >7680 and >33.2 Mpx raise `OutputFormatError`) |
 | `h` | `int` | `1080` | window/framebuffer height, same as above |
 | `hidden` | `bool \| None` | `None` -> follows the class attribute `_hidden_default` | **Accepts** `True` (build as a hidden window) / `False` / `None` (follow the default). Usually not passed directly: `fast_record_scene(hidden=...)` has already set it for you |
 | `device` | `int \| str \| None` | `None` -> automatic | which GPU to use; see "GPU selection" below |
@@ -437,13 +441,13 @@ MLWindow(1920, 1080, device=0)                          # by index
 record_scene(MyScene, "live.mp4", device="discrete")    # by type
 ```
 
-**Enforced specs**: the frame only supports `1920×1080` (`MLWindow.SUPPORTED_WIDTH/HEIGHT`), and the frame rate only supports `60` (`SUPPORTED_FPS`). Passing other values does not raise an error; instead they are force-corrected and a hint is printed — so `MLWindow(960, 540)` printing `[rtm] forcing 1920x1080` is **normal** and needs no change.
+**Output spec**: the default is `1920×1080@60` (`SUPPORTED_WIDTH/HEIGHT/FPS` are defaults, not caps). A requested size/rate is honoured; validation lives in `real_time_manim/output_format.py` -- even sides 320–7680 px, area ≤ 33.2 Mpx, integer 1–240 fps. A legal pair outside the tested set prints one warning, an absurd value raises `OutputFormatError` naming the rule. Outside 16:9, `config.frame_width` follows the pixel aspect (`8 * w / h`), so `to_edge`/`to_corner` land where ManimCE puts them.
 
 After the window is created, `win.scene = self` binds the manim scene to it, `win.play(...)` drives playback, and `win.close()` finishes up (when **wrapped by the recording helper** it also ends the encoding along the way: `record._AutoRecord` runs `_finish_fast_record()` / `stop_record()` before the real `MLWindow.close()`, see the `enable_fast_record` section on this page).
 
 #### Sample: `w` / `h` / `hidden` (a group of strongly related parameters)
 
-The two clips each request a different set of window parameters (960×540 hidden / 3840×2160 visible), and the output picture is identical frame by frame — the size request is force-corrected, and visibility only affects whether a window pops up on the desktop.
+The two clips request one size each (960×540 / 1080×1080) and the output is exactly those sizes -- the window no longer decides the output size, and visibility only decides whether a window pops up. The 1:1 clip also demonstrates the new aspect rule: `frame_width` becomes 8, and centring / `to_edge(UP)` still land where ManimCE puts them.
 
 ```python
 import sys
@@ -453,8 +457,8 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   # window parameters: size + whether hidden
-    W, H = 960, 540   # window size: any other value is force-corrected to 1920x1080
+    SIZE = "MLWindow(960, 540)"   # the window size IS the output size (even side, 320-7680)
+    W, H = 960, 540   # ask for 960x540: really renders 960x540
 
     def construct(self):
         win = MLWindow(self.W, self.H)   # create an RTM window: "w" / "h" are exactly these two parameters
@@ -469,24 +473,28 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   # request 4K + visible window: still force-corrected to 1920x1080
-    W, H = 3840, 2160   # 4K size: only used to trigger the forced-correction hint
+    SIZE = "MLWindow(1080, 1080)"   # 1:1 instead: the manim frame width follows the pixel aspect (8 * w / h)
+    W, H = 1080, 1080   # square output: to_edge(UP) / centring still land where ManimCE puts them
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
     fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   # hidden=True: the window never pops up
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   # hidden=False: pop up a window while rendering
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   # 1:1 output: centring is decided by frame_width
 ```
 
-What this code does: `MLWindowDemo` prints the `MLWindow(960, 540)` request on the label, and `MLWindowBig` requests `MLWindow(3840, 2160)`; the two recordings use `hidden=True` (no popup) once and `hidden=False` (pops up) once.
+What this code does: `MLWindowDemo` asks for `MLWindow(960, 540)`, `MLWindowBig` for `MLWindow(1080, 1080)`; both record with `hidden=True` (full speed, no window) and the label shows the requested size.
 
-The console prints one forced-correction hint each; in the video the two clips are completely the same except for the label text: a request for 540p gets 1080p, a request for 4K still gets 1080p, and whether a window pops up does not affect the picture.
+960×540 (16:9):
 
-<video src="assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow.mp4" controls width="560"></video>
+<video src="assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow-540.mp4" controls width="560"></video>
+
+1080×1080 (1:1, `frame_width` = 8):
+
+<video src="assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow-1080.mp4" controls width="560"></video>
 
 > Note:
 >
-> - Stop trying to tune the resolution — RTM has only the single 1920×1080@60 output (hard-coded in the source as `SUPPORTED_WIDTH/HEIGHT/FPS`, the reason being that small windows hide resolution-related bugs). If you want low resolution, downscale with ffmpeg after rendering.
+> - A visible window (`hidden=False`) is sized by the window manager: a size the screen cannot hold is rewritten, and the recorder scales the real drawable back to the requested output. Use `hidden=True` when you need an exact large size.
 > - With `hidden=False` the window steals focus, and it closes automatically after recording.
 
 ### `MLWindow.set_post(...)` (bloom / tonemap)
@@ -539,7 +547,7 @@ def enable_fast_record(self, path, fps=60, segment=None, hidden=True,
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `path` | `str` | —(required) | the MP4 output path (pipe mode), or the BMP frame directory in `segment` mode |
-| `fps` | `int` | `60` | frame rate; anything other than 60 is forced to `SUPPORTED_FPS` and a hint is printed |
+| `fps` | `int \| None` | `None` → 60 | output rate; any integer 1–240, an untested rate warns once |
 | `segment` | `tuple \| None` | `None` | `(start_frame, end_frame)` → BMP directory mode |
 | `hidden` | `bool` | `True` | hide the window (on win32 `ShowWindow(SW_HIDE)`) |
 | `count_only` | `bool` | `False` | count frames only: no capture, no GPU rendering |
@@ -554,11 +562,11 @@ This section has no clip: each of its parameters shares the name and meaning of 
 >
 > Also, the BMP file names written in `segment` mode start from `frame_000000.bmp`; sort them as needed.
 
-**Summary**: three things produce a clip — pass the scene to `fast_record_scene` (or `record_scene` if you want a visible window), give the file to `out_path`, and recognise the frame as `MLWindow`'s 1920×1080; the frame rate is only 60, and every other `config`/command-line habit must be dropped.
+**Summary**: three things produce a clip — pass the scene to `fast_record_scene` (or `record_scene` if you want a visible window), give the file to `out_path`, and pick the format with `MLWindow(w, h, fps=...)` or the recorder's `width=`/`height=`/`fps=`; every other `config`/command-line habit must be dropped.
 
 The background colour is the only wired-up config key, see [01-Quality-and-Output](01-Quality-and-Output.md).
 
-Clip status: `scene_forms` 342 frames / 5.70s, `out_path` 114 frames / 1.90s, `fps` 228 frames / 3.80s, `mlwindow` 228 frames / 3.80s aligned frame by frame; `record_scene` 130 frames / 2.17s.
+Clip status: `scene_forms` 342 frames / 5.70s, `out_path` 114 frames / 1.90s, `fps-30` 57 frames / 1.90s (30 fps), `fps-60` 114 frames / 1.90s, `mlwindow-540` and `mlwindow-1080` 114 frames / 1.90s each; `record_scene` 130 frames / 2.17s. The two fps clips are aligned frame for frame and differ only in frame count -- which is exactly what honouring the rate looks like.
 
 ---
 

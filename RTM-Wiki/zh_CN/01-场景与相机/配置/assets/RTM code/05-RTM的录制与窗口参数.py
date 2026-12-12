@@ -81,7 +81,7 @@ if __name__ == "__main__" and ("out_path" in sys.argv[1:] or not sys.argv[1:]):
 
 # ===== 样例：fps ===========================================================
 class FpsDemo(Scene):
-    FPS = 30   #请求的帧率：改成 60 就不触发强制纠正
+    FPS = 30   #请求的帧率：30 就真的出 30 fps（帧数是 60 fps 的一半）
 
     def construct(self):
         win = MLWindow(960, 540)   #创建一个 RTM 窗口
@@ -100,14 +100,14 @@ class FpsDemo60(FpsDemo):
 
 
 if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
-    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   #fps=30：打印 “[rtm] forcing 60 fps” 后照渲
+    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   #fps=30：按 30 fps 出片（帧网格也跟着改成 30）
     fast_record_scene(FpsDemo60, out_path="fps_60.mp4", fps=60, verbose=True)   #fps=60：不触发提示
 
 
 # ===== 样例：MLWindow 的 w / h / hidden ===================================
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   #窗口参数：尺寸 + 是否隐藏
-    W, H = 960, 540   #窗口尺寸：改别的值会被强制纠正成 1920x1080
+    SIZE = "MLWindow(960, 540)"   #窗口参数：宽高就是输出尺寸（偶数边长，320–7680）
+    W, H = 960, 540   #请求 960x540：真的出 960x540
 
     def construct(self):
         win = MLWindow(self.W, self.H)   #创建一个 RTM 窗口：“w” / “h” 就是这两个参数
@@ -122,13 +122,13 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   #请求 4K + 可见窗口：照样被纠正成 1920x1080
-    W, H = 3840, 2160   #4K 尺寸：只用来触发强制纠正提示
+    SIZE = "MLWindow(1080, 1080)"   #换成 1:1：画面宽度随像素宽高比变成 8（frame_width = 8 * w / h）
+    W, H = 1080, 1080   #正方形输出：to_edge(UP) / 居中 依然和 ManimCE 一致
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
-    fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   #hidden=True：窗口从不弹出
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   #hidden=False：边渲边弹窗
+    fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   #hidden=True：窗口从不弹出（屏幕放不下的尺寸一律用它）
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   #1:1 输出：居中元素的位置由 frame_width 决定
 
 
 # ===== 样例：record_scene ==================================================
@@ -166,8 +166,12 @@ if __name__ == "__main__" and "probes" in sys.argv[1:]:
 OUTPUTS = [
     ("05-RTM的录制与窗口参数-scene_forms", ["scene_class", "scene_instance", "scene_callable"]),
     ("05-RTM的录制与窗口参数-out_path", ["clips/demo"]),
-    ("05-RTM的录制与窗口参数-fps", ["fps_30", "fps_60"]),
-    ("05-RTM的录制与窗口参数-mlwindow", ["mlwin_small", "mlwin_big"]),
+    # 两段帧率 / 两个尺寸分开成四个视频：30 fps 和 60 fps（960x540 和 1080x1080）
+    # 的帧率/尺寸都不同，拼成一个文件会碎，页面各嵌一个。
+    ("05-RTM的录制与窗口参数-fps-30", ["fps_30"]),
+    ("05-RTM的录制与窗口参数-fps-60", ["fps_60"]),
+    ("05-RTM的录制与窗口参数-mlwindow-540", ["mlwin_small"]),
+    ("05-RTM的录制与窗口参数-mlwindow-1080", ["mlwin_big"]),
     ("05-RTM的录制与窗口参数-record_scene", ["record_scene"]),
 ]
 

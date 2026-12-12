@@ -1,6 +1,6 @@
 # RTM 的录制与窗口参数
 
-RTM 没有 `manim` 命令行、也不读 `manim` 的 `config`：**录制**由 `real_time_manim.record` 的两个函数完成（`fast_record_scene` 离线满速 / `record_scene` 实时可见），**窗口与画幅**由 `MLWindow(w, h, hidden)` 决定，**帧率**只支持 60。这页是 RTM 自己的核心参数，逐个出片。
+RTM 没有 `manim` 命令行、也不读 `manim` 的 `config`：**录制**由 `real_time_manim.record` 的两个函数完成（`fast_record_scene` 离线满速 / `record_scene` 实时可见），**窗口与画幅与帧率**由 `MLWindow(w, h, fps=...)` 决定：默认 1920×1080@60，任意偶数边长 320–7680 px（面积 ≤ 33.2 Mpx）和任意整数 1–240 fps 都接受。这页是 RTM 自己的核心参数，逐个出片。
 
 ## 参数
 
@@ -18,7 +18,7 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | --- | --- | --- | --- |
 | `scene` | `Scene` 类 / 实例 / 无参可调用 | —（必填） | 要跑的场景。**能填**：场景类（最常用）、场景实例、任何不收参数的函数（见样例） |
 | `out_path` | `str \| None` | `None` → `~/Downloads/output.mp4` | 输出 `.mp4` 的**文件路径**（不是目录模板）；子目录自动创建；一个场景开多个窗口时后续窗口追加 `_partN` |
-| `fps` | `int` | `60` | 输出帧率。**只能填 60**：填别的会打印 `[rtm] forcing 60 fps` 然后照渲 60（见样例） |
+| `fps` | `int \| None` | `None` → 60 | 输出帧率，任意整数 1–240。它同时决定编码器的 `-framerate` 和 play 的帧网格；矩阵外的值打印一行提示，非整数 / <1 / >240 抛 `OutputFormatError`（见样例） |
 | `hidden` | `bool` | `True` | **能填** `True`（窗口从不弹出，离线满速）/ `False`（边渲边弹窗） |
 | `count_only` | `bool` | `False` | 探测模式：只数帧数，不采集、不做 GPU 渲染、不写文件 |
 | `segment` | `tuple \| None` | `None` | `(start_frame, end_frame)` 按帧区间导出 **BMP 目录**（`out_path` 变成目录），而不是一个 MP4 |
@@ -159,9 +159,9 @@ if __name__ == "__main__" and ("out_path" in sys.argv[1:] or not sys.argv[1:]):
 > - 不传 `out_path` 时默认写到 `~/Downloads/output.mp4`，一不小心就把桌面下载目录塞满了——建议每次都显式给路径。
 > - 多窗口场景第二个窗口会写 `xxx_part2.mp4`，别和自己给的文件名打架。
 
-#### 样例：`fps`（帧率，只能 60）
+#### 样例：`fps`（帧率可配）
 
-同一个场景分别请求 `fps=30` 和 `fps=60` 各录一段：请求 30 会被强制纠正成 60 并打印提示，两段的帧数、时长完全一样。
+同一个场景分别请求 `fps=30` 和 `fps=60` 各录一段：**两段都按请求出片**——30 fps 是 57 帧，60 fps 是 114 帧，时长都是 1.90 s。帧网格（`ce_frame_count`）也按该帧率排，所以 `scene.time` 的推进和动画节奏跟着帧率走，不是把 60 fps 的片子快放/慢放。
 
 ```python
 import sys
@@ -171,7 +171,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class FpsDemo(Scene):
-    FPS = 30   #请求的帧率：改成 60 就不触发强制纠正
+    FPS = 30   #请求的帧率：30 就真的出 30 fps（帧数是 60 fps 的一半）
 
     def construct(self):
         win = MLWindow(960, 540)   #创建一个 RTM 窗口
@@ -190,17 +190,21 @@ class FpsDemo60(FpsDemo):
 
 
 if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
-    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   #fps=30：打印 “[rtm] forcing 60 fps” 后照渲
-    fast_record_scene(FpsDemo60, out_path="fps_60.mp4", fps=60, verbose=True)   #fps=60：不触发提示
+    fast_record_scene(FpsDemo, out_path="fps_30.mp4", fps=30, verbose=True)   #fps=30：按 30 fps 出片（帧网格也跟着改成 30）
+    fast_record_scene(FpsDemo60, out_path="fps_60.mp4", fps=60, verbose=True)   #fps=60：同一场景，114 帧
 ```
 
-这段代码在做什么：两段的唯一区别是调用里的 `fps=30` / `fps=60`（场景里只是把数字打到标签上）。
+这段代码在做什么：两段只差调用里的 `fps=30` / `fps=60`（场景里只是把数字打到标签上）。区别全在时间轴上：30 fps 那段 1.90 s 只有 57 帧，60 fps 那段是 114 帧，动作在屏幕上的速度一样。
 
-`fps=30` 那次控制台会打印 `[rtm] forcing 60 fps: RTM supports high quality only (asked for 30)`，然后照样按 60fps 出片——所以视频里两段各 114 帧、1.90s，逐帧对齐，只有标签文字不同。
+30 fps（1920×1080，57 帧）：
 
-<video src="assets/RTM output/05-RTM的录制与窗口参数-fps.mp4" controls width="560"></video>
+<video src="assets/RTM output/05-RTM的录制与窗口参数-fps-30.mp4" controls width="560"></video>
 
-> 提醒：想要 30fps 的成片，先按 60fps 渲，再 `ffmpeg -i in.mp4 -r 30 out.mp4` 转——直接填 `fps=30` 只会得到一行提示。`MLWindow` 的 `w`/`h` 同理：任何非 1920×1080 的请求都被强制纠正（下一小节有实拍）。
+60 fps（1920×1080，114 帧）：
+
+<video src="assets/RTM output/05-RTM的录制与窗口参数-fps-60.mp4" controls width="560"></video>
+
+> 提醒：矩阵外的整数（例如 75）仍然照渲，只打印一行 `[rtm] 75 fps is outside the tested rates ...`；非整数、<1、>240 会抛 `OutputFormatError`，不会悄悄改成 60。
 
 #### 样例：`count_only` / `segment` / `overwrite` / `cleanup` / `verbose`（不出片）
 
@@ -373,13 +377,14 @@ macOS 上的离线录制**默认不再走 ffmpeg 管道**：帧在 GPU 上直接
 ### `MLWindow(w, h, hidden, device)`（窗口与画幅）
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None, device=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `w` | `int` | `1920` | 窗口/帧缓冲宽度 = RTM 的「分辨率」。**只能填 1920**：传别的打印 `[rtm] forcing 1920x1080` 后强制纠正 |
-| `h` | `int` | `1080` | 窗口/帧缓冲高度，同上 |
+| `w` | `int \| None` | `None` → 1920 | 输出宽度（像素）。任意偶数 320–7680 都接受；奇数、<320、>7680、面积 >33.2 Mpx 抛 `OutputFormatError` |
+| `h` | `int \| None` | `None` → 1080 | 输出高度，同上；`w*h` 决定 `config.frame_width = frame_height * w / h` |
+| `fps` | `int \| None` | `None` → 60 | 输出帧率，整数 1–240（关键字参数） |
 | `hidden` | `bool \| None` | `None` → 跟随类属性 `_hidden_default` | **能填** `True`（构建为隐藏窗口）/ `False` / `None`（跟随默认）。一般不直接传：`fast_record_scene(hidden=...)` 已经替你设好 |
 | `device` | `int \| str \| None` | `None` → 自动 | 用哪张显卡，见下面的「选择显卡」 |
 
@@ -406,13 +411,13 @@ MLWindow(1920, 1080, device=0)                          #按序号
 record_scene(MyScene, "live.mp4", device="discrete")    #按类型
 ```
 
-**强制规格**：画幅只支持 `1920×1080`（`MLWindow.SUPPORTED_WIDTH/HEIGHT`），帧率只支持 `60`（`SUPPORTED_FPS`）。传别的值不报错，而是强制纠正并打印提示——所以 `MLWindow(960, 540)` 打印 `[rtm] forcing 1920x1080` 是**正常现象**，不用改。
+**输出规格**：默认 `1920×1080@60`（`SUPPORTED_WIDTH/HEIGHT/FPS` 只是默认值，不是上限）。请求的尺寸/帧率会照做，校验集中在 `real_time_manim/output_format.py`：偶数边长 320–7680 px、面积 ≤ 33.2 Mpx、整数帧率 1–240；矩阵外的合法组合打印一行提示，离谱值抛 `OutputFormatError` 并点名规则。非 16:9 时 `config.frame_width` 跟随像素宽高比（`8 * w / h`），所以 `to_edge`/`to_corner` 落点和 ManimCE 一致。
 
 窗口建好后 `win.scene = self` 把 manim 场景绑上去，`win.play(...)` 驱动播放，`win.close()` 收尾（**经录制助手包装**时顺带结束编码：`record._AutoRecord` 会在真正的 `MLWindow.close()` 之前先跑 `_finish_fast_record()` / `stop_record()`，见本页 `enable_fast_record` 小节）。
 
 #### 样例：`w` / `h` / `hidden`（一组强相关参数）
 
-两段各请求一组不同的窗口参数（960×540 隐藏 / 3840×2160 可见），输出画面逐帧相同——尺寸请求被强制纠正、显隐只影响桌面弹不弹窗。
+两段各请求一个尺寸（960×540 / 1080×1080），输出就是这两个尺寸——窗口不再参与决定输出大小，显隐只影响桌面弹不弹窗。1:1 那段同时演示了新的宽高比规则：`frame_width` 变成 8，居中和 `to_edge(UP)` 的位置与 ManimCE 一致。
 
 ```python
 import sys
@@ -423,7 +428,7 @@ from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
     SIZE = "MLWindow(960, 540)  hidden=True"   #窗口参数：尺寸 + 是否隐藏
-    W, H = 960, 540   #窗口尺寸：改别的值会被强制纠正成 1920x1080
+    W, H = 960, 540   #窗口尺寸：请求多少就出多少（偶数边长，320–7680）
 
     def construct(self):
         win = MLWindow(self.W, self.H)   #创建一个 RTM 窗口：“w” / “h” 就是这两个参数
@@ -438,24 +443,28 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   #请求 4K + 可见窗口：照样被纠正成 1920x1080
-    W, H = 3840, 2160   #4K 尺寸：只用来触发强制纠正提示
+    SIZE = "MLWindow(1080, 1080)"   #换成 1:1：画面宽度随像素宽高比变成 8（frame_width = 8 * w / h）
+    W, H = 1080, 1080   #正方形输出：to_edge(UP) / 居中 依然和 ManimCE 一致
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
-    fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   #hidden=True：窗口从不弹出
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   #hidden=False：边渲边弹窗
+    fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   #hidden=True：窗口从不弹出（屏幕放不下的尺寸一律用它）
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   #1:1 输出：居中元素的位置由 frame_width 决定
 ```
 
-这段代码在做什么：`MLWindowDemo` 把 `MLWindow(960, 540)` 的请求打在标签上、`MLWindowBig` 请求 `MLWindow(3840, 2160)`，两次录制一次 `hidden=True`（不弹窗）一次 `hidden=False`（会弹窗）。
+这段代码在做什么：`MLWindowDemo` 请求 `MLWindow(960, 540)`、`MLWindowBig` 请求 `MLWindow(1080, 1080)`；两段都 `hidden=True`（离线满速、不弹窗），标签把请求的尺寸写在画面上。
 
-控制台各打一行强制纠正提示，视频里两段除了标签文字完全一样：请求 540p 得到的是 1080p，请求 4K 得到的还是 1080p，弹不弹窗不影响画面。
+960×540（16:9）：
 
-<video src="assets/RTM output/05-RTM的录制与窗口参数-mlwindow.mp4" controls width="560"></video>
+<video src="assets/RTM output/05-RTM的录制与窗口参数-mlwindow-540.mp4" controls width="560"></video>
+
+1080×1080（1:1，`frame_width` = 8）：
+
+<video src="assets/RTM output/05-RTM的录制与窗口参数-mlwindow-1080.mp4" controls width="560"></video>
 
 > 提醒：
 >
-> - 别再琢磨调分辨率了——RTM 只有 1920×1080@60 这一种输出（源码里写死 `SUPPORTED_WIDTH/HEIGHT/FPS`，理由是小窗口会把分辨率相关 bug 藏起来）。想要低清就渲完用 ffmpeg 缩。
+> - 可见窗口（`hidden=False`）的尺寸由窗口管理器决定：屏幕装不下的尺寸会被它改写，录制会按真实 drawable 尺寸缩放回请求大小；要精确的大尺寸就用 `hidden=True`。
 > - `hidden=False` 时窗口会抢焦点，录完自动关。
 
 ### `MLWindow.set_post(...)`（辉光 / 色调映射）
@@ -522,11 +531,11 @@ def enable_fast_record(self, path, fps=60, segment=None, hidden=True,
 >
 > 另外 `segment` 模式写出的 BMP 文件名是 `frame_000000.bmp` 起步，自己按需排序。
 
-**总结**：出片三件事——场景传给 `fast_record_scene`（或要可见窗口就 `record_scene`），文件给 `out_path`，画幅认 `MLWindow` 的 1920×1080；帧率只有 60，其余 `config`/命令行的习惯一律改掉。
+**总结**：出片三件事——场景传给 `fast_record_scene`（或要可见窗口就 `record_scene`），文件给 `out_path`，格式（宽、高、帧率）由 `MLWindow(w, h, fps=...)` 或录制函数的 `width=/height=/fps=` 决定；其余 `config`/命令行的习惯一律改掉。
 
 背景色是唯一接线的 config 键，见 [01-画质与输出](01-画质与输出.md)。
 
-出片情况：`scene_forms` 342 帧 / 5.70s、`out_path` 114 帧 / 1.90s、`fps` 228 帧 / 3.80s、`mlwindow` 228 帧 / 3.80s 逐帧对齐；`record_scene` 130 帧 / 2.17s。
+出片情况：`scene_forms` 342 帧 / 5.70s、`out_path` 114 帧 / 1.90s、`fps-30` 57 帧 / 1.90s（30 fps）、`fps-60` 114 帧 / 1.90s、`mlwindow-540` 与 `mlwindow-1080` 各 114 帧 / 1.90s；`record_scene` 130 帧 / 2.17s。两段 fps 的画面逐帧对齐，只有帧数不同——这正是帧率被真正采纳的证据。
 
 ---
 
