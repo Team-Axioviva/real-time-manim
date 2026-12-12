@@ -4,45 +4,7 @@
 
 RTM is not uniformly N× faster. A scene made of 9,800 surface faces and a scene made of 10 labels stress different parts of the stack, and the gap against ManimCE depends on which part dominates. This page measures one representative workload per scene type on three machines — a Windows/Arc laptop (the reference table), a fanless Apple M4 Air, and the same Arc laptop running Linux under XWayland.
 
-## Best of each (both engines tuned)
-
-The two engines do not expose the same knobs, and only one of them uses more than
-one core: ManimCE has `config.max_inflight_encoders` (default `1`, overlapping the
-partial-movie encode with the next play), RTM has `jobs` (frame-parallel
-**processes**). Both sides encode at CRF 23, matching the value CE hardcodes in
-`scene_file_writer`; RTM's own default is 18 (higher quality), so comparing
-defaults would flatter CE.
-
-Every configuration was run twice for the 4-second rows (once for the 12-second
-row) and the minimum wall time kept, with the engines interleaved:
-
-| Scene | CE best | RTM best | Speedup |
-| --- | ---: | ---: | ---: |
-| Vector primitives (120 squares) | 7.46 s · 31 ms/f (`inflight=1`) | 2.61 s · 11 ms/f (`jobs=None`) | **2.86×** |
-| Dense vector (800 circles) | 25.77 s · 107 ms/f (`inflight=4`) | 4.76 s · 20 ms/f (`jobs=4`) | **5.41×** |
-| Text (10 labels) | 5.96 s · 25 ms/f (`inflight=4`) | 3.49 s · 15 ms/f (`jobs=4`) | **1.71×** |
-| Static backdrop (1,200 squares + rotor) | 4.64 s · 19 ms/f (`inflight=1`) | 2.28 s · 9.5 ms/f (`jobs=None`) | **2.04×** |
-| Dense vector, 12 s | 77.81 s · 108 ms/f (`inflight=4`) | 10.68 s · 15 ms/f (`jobs=8`) | **7.29×** |
-
-Measured 2026-12-11 on an Intel Core Ultra 7 356H (16 cores) + Arc iGPU, Linux/X11,
-Python 3.14, RTM at `main` plus the static-layer ordering fix;
-`scripts/bench/best_of.py` reproduces it.
-
-How to read it:
-
-- **`jobs` only wins on CPU-heavy or long clips.** On the 240-frame static workload
-  every `jobs` value was slower than one process (start-up plus a per-worker scene
-  rebuild), while dense vector went 7.89 s -> 4.76 s and a 12-second dense vector
-  23.3 s -> 10.7 s.
-- **CE's `inflight` buys almost nothing** (vector 7.46 vs 7.59, static 4.64 vs 5.33):
-  it only overlaps encoding, and CE's bottleneck is Cairo drawing.
-- **CE's OpenGL renderer is not a usable "best" path**: it is experimental in 0.21
-  and needs `libGL`, which this box does not load. Cairo plus `inflight` is CE's
-  ceiling.
-- Both tables come from the same machine; the ratios travel, the absolute seconds
-  do not.
-
-## Defaults (out of the box)
+## RTM vs. ManimCE
 
 | Scene type | Workload (4 s @ 1080p60) | ManimCE 0.21 | RTM 2.0.12 | Speedup |
 | --- | --- | ---: | ---: | ---: |
@@ -61,7 +23,7 @@ The first six rows are complete 240-frame records (median of 3 runs). The last t
 
 - **Images are the biggest win among 2D workloads.** A texture uploads once and the GPU scales it; ManimCE's Cairo path redraws and rescales the image on the CPU every frame while it grows. The alpha scrim is free after its first upload, so adding a second full-screen layer costs almost nothing.
 - **Dense 3D depends on the route, not the engine.** RTM's painter path is only ~1.4× faster than CE on 9,800 faces, because both are filling polygons on the CPU. The step change is `MeshBatch` / `MeshMobject`, which hands the same geometry to the GPU depth buffer — that is the ~1,800× row. Use the mesh route for anything with thousands of faces.
-- **Vector work scales with the GPU; text and static scenes are encode-bound.** On the reference laptop the light rows land at 1.2–1.5×, but that is a property of the machine, not of RTM: on the M4 Air the same harness measures 1.33× (vector) and 1.47× (dense) but **0.77× (text) and 0.58× (static)**. A light scene is dominated by the recorder, not the renderer — RTM reads back and encodes every 1080p frame, while Cairo draws into the buffer PyAV encodes, so a fast CPU can beat the GPU path when there is almost nothing to draw. On Linux the same floor exists, but overlapping the encoder with the next frame removes the serialization, so text and static land at 1.57× and 1.72× (third machine below); with both engines tuned it is 1.71× and 2.04× on that box (top table).
+- **Vector work scales with the GPU; text and static scenes are encode-bound.** On the reference laptop the light rows land at 1.2–1.5×, but that is a property of the machine, not of RTM: on the M4 Air the same harness measures 1.33× (vector) and 1.47× (dense) but **0.77× (text) and 0.58× (static)**. A light scene is dominated by the recorder, not the renderer — RTM reads back and encodes every 1080p frame, while Cairo draws into the buffer PyAV encodes, so a fast CPU can beat the GPU path when there is almost nothing to draw. On Linux the same floor exists, but overlapping the encoder with the next frame removes the serialization, so text and static land at 1.57× and 1.72× (third machine below).
 - **A single number for "RTM is faster" is misleading.** The README's 1.9–2.8× is a range for mixed 15-second scenes. Per-row numbers are machine-specific (the M4 mix below still averages ~2×, but its light rows invert), so quote the row and the machine, not one multiplier.
 
 ## A second machine: macOS M4
@@ -162,6 +124,6 @@ The first two rows are per-frame costs and scale with clip length. `Text` and th
 - Results are workload-specific. A scene with different geometry density, transparency or text volume will move along the same axes but not to the same numbers.
 - The two renderers do not produce byte-identical images (antialiasing, MSAA and text rasterisation differ), so this is a throughput comparison, not a pixel-diff.
 - Laptop clocks and integrated-GPU memory bandwidth vary with thermals; rerun the harness on the target machine before quoting a number.
-- `jobs=N` is not part of the *Defaults* table: it trades process startup and encode overhead for parallel frames, and helps long scenes, not 4-second ones. The *Best of each* table includes it, with the tuning each side needed.
+- `jobs=N` is not part of this table: it trades process startup and encode overhead for parallel frames, and helps long scenes, not 4-second ones.
 
 > The caching layers behind these numbers are described in [08 Caching, Performance & Limits](08-Caching-and-Limits).

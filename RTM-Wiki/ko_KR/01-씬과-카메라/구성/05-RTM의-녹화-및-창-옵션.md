@@ -183,7 +183,7 @@ if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
 
 `fps=30` 실행은 콘솔에 `[rtm] forcing 60 fps: RTM supports high quality only (asked for 30)`를 출력한 뒤에도 60fps로 클립을 만들어요 — 그래서 영상에서 두 클립은 각각 114프레임 / 1.90초로 프레임 단위까지 정렬되어 있고, 레이블 텍스트만 달라요.
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps-60.mp4" controls width="560"></video>
 
 > 참고: 30fps 클립을 원한다면 먼저 60fps로 렌더링한 다음 `ffmpeg -i in.mp4 -r 30 out.mp4`로 변환하세요 — `fps=30`을 직접 넣으면 안내 한 줄만 받아요. `MLWindow`의 `w`/`h`도 마찬가지예요: 1920×1080이 아닌 요청은 모두 강제 보정돼요(다음 섹션에 실제 영상이 있어요).
 
@@ -281,7 +281,7 @@ if __name__ == "__main__" and ("record_scene" in sys.argv[1:] or not sys.argv[1:
 ### `MLWindow(w, h, hidden)` (창과 프레임)
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | 매개변수 | 타입 | 기본값 | 설명 |
@@ -306,7 +306,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   # 창 매개변수: 크기 + 숨김 여부
+    SIZE = "MLWindow(960, 540)"   # 창 매개변수: 크기 + 숨김 여부
     W, H = 960, 540   # 창 크기: 다른 값은 1920x1080으로 강제 보정됨
 
     def construct(self):
@@ -322,20 +322,20 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   # 4K + 보이는 창 요청: 여전히 1920x1080으로 강제 보정됨
-    W, H = 3840, 2160   # 4K 크기: 강제 보정 안내를 발생시키는 데만 사용
+    SIZE = "MLWindow(1080, 1080)"   # 4K + 보이는 창 요청: 여전히 1920x1080으로 강제 보정됨
+    W, H = 1080, 1080   # 4K 크기: 강제 보정 안내를 발생시키는 데만 사용
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
     fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   # hidden=True: 창이 전혀 뜨지 않음
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   # hidden=False: 렌더링하는 동안 창을 띄움
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   # hidden=False: 렌더링하는 동안 창을 띄움
 ```
 
 이 코드가 하는 일: `MLWindowDemo`는 레이블에 `MLWindow(960, 540)` 요청을 표시하고, `MLWindowBig`은 `MLWindow(3840, 2160)`을 요청해요. 두 녹화는 각각 `hidden=True`(팝업 없음)와 `hidden=False`(팝업)를 한 번씩 사용해요.
 
 콘솔에는 각각 강제 보정 안내가 한 줄씩 출력되고, 영상에서 두 클립은 레이블 텍스트만 빼면 완전히 같아요: 540p 요청은 1080p가 되고, 4K 요청도 여전히 1080p이며, 창 팝업 여부는 화면에 영향을 주지 않아요.
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow-540.mp4" controls width="560"></video>
 
 > 참고:
 >

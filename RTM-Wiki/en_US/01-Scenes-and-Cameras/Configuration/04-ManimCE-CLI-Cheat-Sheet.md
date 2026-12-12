@@ -12,11 +12,11 @@ This page is the only place in the whole wiki that contains ManimCE content; it 
 | --- | --- | --- | --- |
 | `-ql` | tier | — | low quality 854×480 @ 15 FPS. RTM equivalent: none — fixed at 1920×1080@60 |
 | `-qm` | tier | — | medium quality 1280×720 @ 30 FPS. RTM equivalent: same as above |
-| `-qh` | tier | default | high quality 1920×1080 @ 60 FPS. RTM's fixed output is exactly this tier |
+| `-qh` | tier | default | high quality 1920×1080 @ 60 FPS. This is RTM's default output |
 | `-qp` | tier | — | production quality 2560×1440 @ 60 FPS. RTM equivalent: same as above |
 | `-qk` | tier | — | 4K 3840×2160 @ 60 FPS. RTM equivalent: same as above |
-| `-r, --resolution W,H` | `W,H` | from `manim.cfg` | custom resolution (`W;H`, `W,H`, `W-H` all work). RTM equivalent: `MLWindow(w, h)`, only 1920×1080 |
-| `--fps, --frame_rate F` | `float` | `60` | custom frame rate. RTM equivalent: `fast_record_scene(fps=...)`, only 60 |
+| `-r, --resolution W,H` | `W,H` | from `manim.cfg` | custom resolution (`W;H`, `W,H`, `W-H` all work). RTM equivalent: `MLWindow(w, h)` or `fast_record_scene(width=, height=)` |
+| `--fps, --frame_rate F` | `float` | `60` | custom frame rate. RTM equivalent: `fast_record_scene(fps=...)` (integer 1–240) |
 | `--format [png\|gif\|mp4\|webm\|mov]` | enum | `mp4` | output format (`png` = images only). RTM: mp4 only; for frame-by-frame images use `segment=(...)` |
 | `-o, --output_file name` | `str` | auto-named | specify the output file name. RTM equivalent: `out_path="my_video.mp4"` |
 | `--media_dir path` | path | `./media` | root directory for all products such as video/LaTeX. RTM equivalent: `out_path` gives the file path directly |
@@ -100,7 +100,7 @@ class QualityTiersDemo(Scene):
             Text("-qp    2560x1440 @ 60", font_size=32, color=GREY_B),
             Text("-qk    3840x2160 @ 60", font_size=32, color=GREY_B),
         ).arrange(DOWN, buff=0.28, aligned_edge=LEFT)   # lay out the five quality tiers top to bottom
-        note = Text("RTM = 1920x1080 @ 60 only", font_size=34,
+        note = Text("RTM: no tiers - size and fps are explicit", font_size=34,
                     color=ORANGE).to_edge(DOWN, buff=0.7)   # RTM has only this one tier
         self.add(rows)   # put the five quality tiers into the scene
         win.play(FadeIn(rows, shift=UP * 0.2), run_time=0.8)   # fade in the five quality tiers
@@ -109,13 +109,13 @@ class QualityTiersDemo(Scene):
         win.close()   # close the RTM window
 ```
 
-What this code does: it lays the five quality tiers `-ql` through `-qk` (resolution @ frame rate) in a column and fades them onto the screen, with `-qh` highlighted in yellow — it is RTM's fixed output tier; finally it writes "RTM = 1920x1080 @ 60 only" at the bottom of the picture.
+What this code does: it lays the five quality tiers `-ql` through `-qk` (resolution @ frame rate) in a column and fades them onto the screen, with `-qh` highlighted in yellow — it is ManimCE's default tier; finally it writes "RTM: no tiers - size and fps are explicit" at the bottom of the picture.
 
-One thing is enough to remember from this video: **RTM has no tiers**; whatever size/frame rate you pass is force-corrected to 1080p60 (for real footage of the forced hint see the `MLWindow` sample in [05-RTM-Record-and-Window-Options](05-RTM-Record-and-Window-Options.md)).
+One thing is enough to remember from this video: **RTM has no tiers**; the size and rate are explicit -- `MLWindow(w, h, fps=...)` or `fast_record_scene(width=, height=, fps=)` render exactly what you pass (real footage in the `MLWindow` sample of [05](05-RTM-Record-and-Window-Options.md)).
 
 <video src="assets/RTM output/04-ManimCE-CLI-Cheat-Sheet-quality_tiers.mp4" controls width="560"></video>
 
-> Note: the `-q` tiers and `--fps` have no entry point at all in RTM; the values you pass to `MLWindow(w, h)` or `fast_record_scene(fps=...)` only serve to "trigger one line of forced hint". If you want a low-resolution preview that renders faster, your only option is to downscale with ffmpeg after rendering.
+> Note: the `-q` tiers and `--fps` have no RTM parameters -- size and rate are **explicit**: whatever you pass to `MLWindow(w, h, fps=...)` or `fast_record_scene(width=, height=, fps=)` is what renders (any even 320–7680 px, integer 1–240 fps). For a fast low-resolution preview, record with a smaller `width=`/`height=`.
 
 #### Sample: command line <-> RTM call
 

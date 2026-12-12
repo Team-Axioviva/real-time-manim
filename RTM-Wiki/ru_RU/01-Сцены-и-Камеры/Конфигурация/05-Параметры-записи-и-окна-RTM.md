@@ -183,7 +183,7 @@ if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
 
 Запуск с `fps=30` выводит в консоль `[rtm] forcing 60 fps: RTM supports high quality only (asked for 30)`, после чего всё равно создаёт клип с 60fps — поэтому в видео оба клипа имеют по 114 кадров / 1,90 с, совпадая кадр в кадр, и различается только текст метки.
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps-60.mp4" controls width="560"></video>
 
 > Примечание: если нужен клип с 30fps, сначала выполните рендеринг на 60fps, затем преобразуйте через `ffmpeg -i in.mp4 -r 30 out.mp4` — указание `fps=30` напрямую даёт лишь одну строку подсказки. То же относится к `w`/`h` у `MLWindow`: любой запрос, кроме 1920×1080, принудительно исправляется (в следующем разделе есть реальные кадры).
 
@@ -281,7 +281,7 @@ if __name__ == "__main__" and ("record_scene" in sys.argv[1:] or not sys.argv[1:
 ### `MLWindow(w, h, hidden)` (окно и кадр)
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | Параметр | Тип | По умолчанию | Описание |
@@ -306,7 +306,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   # параметры окна: размер + скрыто ли оно
+    SIZE = "MLWindow(960, 540)"   # параметры окна: размер + скрыто ли оно
     W, H = 960, 540   # размер окна: любое другое значение принудительно исправляется на 1920x1080
 
     def construct(self):
@@ -322,20 +322,20 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   # запрос 4K + видимое окно: всё равно принудительно исправляется на 1920x1080
-    W, H = 3840, 2160   # размер 4K: используется только для запуска подсказки о принудительном исправлении
+    SIZE = "MLWindow(1080, 1080)"   # запрос 4K + видимое окно: всё равно принудительно исправляется на 1920x1080
+    W, H = 1080, 1080   # размер 4K: используется только для запуска подсказки о принудительном исправлении
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
     fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   # hidden=True: окно никогда не появляется
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   # hidden=False: показывать окно во время рендеринга
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   # hidden=False: показывать окно во время рендеринга
 ```
 
 Что делает этот код: `MLWindowDemo` выводит на метке запрос `MLWindow(960, 540)`, а `MLWindowBig` запрашивает `MLWindow(3840, 2160)`; две записи используют `hidden=True` (без появления окна) и `hidden=False` (окно появляется) по одному разу.
 
 Консоль выводит по одной подсказке о принудительном исправлении; в видео оба клипа полностью одинаковы, кроме текста метки: запрос 540p даёт 1080p, запрос 4K всё равно даёт 1080p, а появление окна не влияет на картинку.
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow-540.mp4" controls width="560"></video>
 
 > Примечание:
 >

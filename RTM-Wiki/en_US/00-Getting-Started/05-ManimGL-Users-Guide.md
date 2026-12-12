@@ -31,7 +31,7 @@ from real_time_manim.record import fast_record_scene
 
 class MyScene(Scene):
     def construct(self):
-        win = MLWindow(960, 540)   # create an RTM window (the size is force-corrected to 1920×1080)
+        win = MLWindow(960, 540)   # create an RTM window (1920x1080@60 is the default; w, h, fps= choose another)
         win.scene = self   # bind the scene to the window (required)
         circle = Circle(color=YELLOW).set_fill(YELLOW, 0.5)
         win.play(FadeIn(circle), run_time=1.0)   # fade in a circle over 1 second

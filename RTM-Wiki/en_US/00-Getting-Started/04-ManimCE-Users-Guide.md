@@ -16,8 +16,8 @@ If you've written animations with **ManimCE** (the `manim` command line) before,
 | `from manim import *` | `from real_time_manim import *` | The same namespace (RTM ships ManimCE) |
 | `self.play(...)` | `win.play(...)` | In RTM, playback goes through the window; `self.play` also works after the window is bound, but scene methods that call `self.play` internally (like `move_camera`) need `self.play = win.play` first |
 | `self.wait(1)` | `win.play(Wait(1))` | `Wait` is imported from `real_time_manim.vulkan_bind` (also in the top-level `from real_time_manim import *`) |
-| `-ql / -qm / -qh / -qp / -qk` | none | The only quality is 1920×1080@60; anything else is force-corrected and prints `[rtm] forcing ...` |
-| `--fps 30` | none | Frame rate is 60 only |
+| `-ql / -qm / -qh / -qp / -qk` | none | RTM has no quality tiers: size comes from `MLWindow(w, h)`, rate from `fps=` |
+| `--fps 30` | `fast_record_scene(..., fps=30)` | integer 1–240, honoured |
 | `-o name` | `out_path="xxx.mp4"` | Pass a file path ending in `.mp4` directly |
 | `--format png` / `-s` (save last frame) | `FrameServer.save_frame(t, path)` / `segment=(a, b)` | Save any frame as PNG in O(1); export a segment as a directory of BMPs |
 | `--save_sections` / `next_section` | none (produces no files) | Split into multiple scenes and record each, or cut with ffmpeg |
@@ -43,7 +43,7 @@ from real_time_manim.record import fast_record_scene
 
 class MyScene(Scene):
     def construct(self):
-        win = MLWindow(960, 540)   # create an RTM window (the size is force-corrected to 1920×1080)
+        win = MLWindow(960, 540)   # create an RTM window (1920x1080@60 is the default; w, h, fps= choose another)
         win.scene = self   # bind the scene to the window (required)
         sq = Square(color=BLUE).set_fill(BLUE, 0.5)
         win.play(Create(sq), run_time=1.0)   # draw the square over 1 second

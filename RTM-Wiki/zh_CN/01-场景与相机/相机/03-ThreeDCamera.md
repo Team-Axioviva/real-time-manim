@@ -120,7 +120,7 @@ class CtorShadingDemo(ThreeDScene):
 > - 抽帧验证过的结论：`ThreeDCamera` 自己的 `phi`/`theta`/`gamma`/`zoom` 构造参数在 RTM 与 ManimCE 两个引擎下**都生效**（第 1 段）；真正「只存不用」的是 `ThreeDScene` 那边的 `default_angled_camera_orientation_kwargs`/`ambient_camera_rotation`。
 > - 即便如此，日常还是建议在 `construct` 里显式 `self.set_camera_orientation(...)`——不依赖构造链路，最直观也最好改。
 > - `shading_factor`/`default_distance` 两个参数在 0.21 里是死参数，别费劲调。
-> - `MLWindow(960, 540)` 被强制纠正成 1920×1080 属正常提示。
+> - `MLWindow(960, 540)` 就真的出 960×540；矩阵外的尺寸会打印一行提示。
 
 ### ThreeDCamera 视角参数（get_* / set_* / get_value_trackers）
 

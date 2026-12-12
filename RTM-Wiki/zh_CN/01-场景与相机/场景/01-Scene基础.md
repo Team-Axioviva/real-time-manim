@@ -119,7 +119,7 @@ class LifeDemo(Scene):
 
 <video src="assets/RTM output/01-Scene基础-life.mp4" controls width="560"></video>
 
-> 提醒：`MLWindow(960, 540)` 会被强制纠正成 1920×1080 并打印一行提示，不是报错，不用改尺寸。
+> 提醒：`MLWindow(960, 540)` 就真的出 960×540；矩阵外的尺寸会打印一行提示，不是报错。
 >
 > 多个场景共用的准备工作一律放 `setup()`——RTM 专门为它补了生命周期调用，`MovingCameraScene` 的取景框 `self.camera.frame` 就是在 `setup()` 里创建的。
 

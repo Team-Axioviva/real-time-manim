@@ -14,10 +14,10 @@ The table below marks, item by item, RTM's wiring status and "who is in charge o
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `pixel_width` | `int` | `1920` | not wired up: the output width is always 1920, determined by the size of `MLWindow(w, h)` (and you can only pass 1920×1080) |
-| `pixel_height` | `int` | `1080` | not wired up: the output height is always 1080, same as above |
-| `quality` | `str \| None` | `high_quality` | not wired up: you **can set** `low_quality` / `medium_quality` / `high_quality` / `production_quality` / `fourk_quality`, but RTM only has the single 1920×1080@60 tier, so the picture does not change no matter what you set |
-| `frame_rate` | `float` | `60` | not wired up: the frame rate is given by `fast_record_scene(fps=...)`, and only 60 is supported; anything else is force-corrected |
+| `pixel_width` | `int` | `1920` | not wired up: the output width comes from `MLWindow(w, h)` (any even 320–7680 px) |
+| `pixel_height` | `int` | `1080` | not wired up: the output height, same as above |
+| `quality` | `str \| None` | `high_quality` | not wired up: you **can set** `low_quality` / `medium_quality` / `high_quality` / `production_quality` / `fourk_quality`, but RTM does not change any parameter from a tier, so the picture does not change no matter what you set (size/rate come from `MLWindow(w, h, fps=)`) |
+| `frame_rate` | `float` | `60` | not wired up: the frame rate comes from `fast_record_scene(fps=...)` or `MLWindow(..., fps=)` (integer 1–240) |
 | `format` | `str \| None` | `mp4` | not wired up: you **can set** `png` / `gif` / `mp4` / `webm` / `mov`, but RTM only outputs `mp4`; to get one image per frame use `segment=(...)` to export BMP |
 | `output_file` | `str` | `""` | not wired up: the output file name is given by `fast_record_scene(out_path=...)` |
 | `background_color` | `ManimColor` | `BLACK` | **wired up**: the only key that works, see the section below |
@@ -49,8 +49,8 @@ To change quality/output, the corresponding entry points in RTM are these (for t
 
 | What you want to change | Use in RTM | Description |
 | --- | --- | --- |
-| Resolution | `MLWindow(w, h)` | only 1920×1080; passing anything else is force-corrected and a hint is printed |
-| Frame rate | `fast_record_scene(fps=...)` | only 60, same as above |
+| Resolution | `MLWindow(w, h)` | any even 320–7680 px, area ≤ 33.2 Mpx; outside the tested matrix one warning is printed |
+| Frame rate | `fast_record_scene(fps=...)` / `MLWindow(..., fps=)` | any integer 1–240, same as above |
 | Output file name | `fast_record_scene(out_path=...)` | give the file path directly; it does not go through the `media_dir` directory template |
 | Background colour | `self.camera.background_color` | the sample lower on this page |
 | Log amount | `fast_record_scene(verbose=...)` | `True` prints a progress line per window, `False` is silent mode |

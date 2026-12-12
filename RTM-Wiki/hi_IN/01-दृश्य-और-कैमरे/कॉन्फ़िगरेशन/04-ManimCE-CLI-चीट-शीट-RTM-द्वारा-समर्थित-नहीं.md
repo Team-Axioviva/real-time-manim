@@ -100,7 +100,7 @@ class QualityTiersDemo(Scene):
             Text("-qp    2560x1440 @ 60", font_size=32, color=GREY_B),
             Text("-qk    3840x2160 @ 60", font_size=32, color=GREY_B),
         ).arrange(DOWN, buff=0.28, aligned_edge=LEFT)   # पाँच गुणवत्ता tier को ऊपर से नीचे व्यवस्थित करें
-        note = Text("RTM = 1920x1080 @ 60 only", font_size=34,
+        note = Text("RTM: no tiers - size and fps are explicit", font_size=34,
                     color=ORANGE).to_edge(DOWN, buff=0.7)   # RTM में केवल यही एक tier है
         self.add(rows)   # पाँच गुणवत्ता tier को दृश्य में डालें
         win.play(FadeIn(rows, shift=UP * 0.2), run_time=0.8)   # पाँच गुणवत्ता tier को फ़ेड इन करें

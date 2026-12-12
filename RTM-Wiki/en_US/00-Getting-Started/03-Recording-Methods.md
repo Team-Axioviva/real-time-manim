@@ -33,17 +33,16 @@ fast_record_scene(Demo, "demo.mp4")# export to demo.mp4 in the project directory
 **What you'll see**: nothing on screen; the console prints, in order:
 
 ```
-[rtm] forcing 1920x1080: RTM supports high quality only (asked for 960x540)
-[FastRecord] Pipe: 1920x1080 @ 60 fps (bgra) -> .../demo.mp4
+[FastRecord] Pipe: 960x540 @ 60 fps (bgra) -> .../demo.mp4
 [record] window #1 -> .../demo.mp4
 [FastRecord] Saved: .../demo.mp4 (150 frames, ... KB)
 ```
 
-The first line is the normal "size force-corrected to 1920×1080" notice. **On macOS this path defaults to
+The first line is the recording pipe: 960×540 is exactly the size the scene's `MLWindow` asked for (1920×1080 by default). **On macOS this path defaults to
 VideoToolbox** (`[FastRecord] VideoToolbox: ...`, no ffmpeg); `RTM_MAC_VT=0` goes back to the x264
 pipe (the log returns to `[FastRecord] Pipe: ...`). `150 frames` = a 2.5-second animation × 60 fps — **every frame lands on disk exactly**, matching the durations in the `win.play` calls.
 
-Common parameters: `out_path` (defaults to `~/Downloads/output.mp4` if omitted), `hidden=False` (**pops the window up while rendering and still stays frame-exact** — use it when you want to watch and still need an exact video), `fps` (60 only). All parameters: [RTM record and window options](../01-Scenes-and-Cameras/Configuration/05-RTM-Record-and-Window-Options.md).
+Common parameters: `out_path` (defaults to `~/Downloads/output.mp4` if omitted), `hidden=False` (**pops the window up while rendering and still stays frame-exact** — use it when you want to watch and still need an exact video), `fps=` (any integer 1–240). All parameters: [RTM record and window options](../01-Scenes-and-Cameras/Configuration/05-RTM-Record-and-Window-Options.md).
 
 ## 2. `record_scene` — live, visible recording (you see the window)
 

@@ -78,7 +78,7 @@ Meaning:
 
 ## Hard constraints
 
-- **1920×1080@60**: resolution and frame rate are fixed; other values are corrected with a notice.
+- **Output format**: defaults to 1920×1080@60; any even 320–7680 px side (area ≤ 33.2 Mpx) and any integer 1–240 fps are honoured, with one warning outside the tested matrix and `OutputFormatError` for absurd values.
 - **One window per process**: native Vulkan state is process-global; parallel recording uses multiple processes.
 - **No per-pixel transparency sort for meshes**: coplanar translucent geometry blends in submission order.
 - **Stateful animations**: `Rotate`, `SpeedModifier`, animations with updaters, and custom `interpolate_mobject` that depends on outside state cannot guarantee pure-function semantics for arbitrary seeks.

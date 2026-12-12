@@ -1160,7 +1160,7 @@ def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
 ### `MLWindow(w, h, hidden)`
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | arg | type | default | meaning |

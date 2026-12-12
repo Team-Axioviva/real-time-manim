@@ -44,7 +44,7 @@ user script
 1. **Frame addressability first**: a scene becomes a timeline, so any `t` can be evaluated directly instead of replayed from 0.
 2. **One drawing path**: live, stills, recording and parallel workers all go through `sync → paint → native`, so the preview and the final video cannot diverge.
 3. **One window per process**: native Vulkan state is process-global (`g_inst` / `g_dev` / `g_swapchain`); multi-window is not supported yet.
-4. **Fixed output**: 1920×1080@60 removes a whole class of resolution-dependent bugs; downscale after rendering if you need something smaller.
+4. **Explicit output**: the size and rate are the API's (`MLWindow(w, h, fps=)`, or the recorder's `width=`/`height=`/`fps=`), defaulting to 1920×1080@60; a legal pair outside the tested matrix prints one warning.
 5. **ManimCE compatibility**: `finish()`, `clean_up_from_scene()`, updaters and `z_index` follow CE semantics as closely as possible.
 
 ## Code map

@@ -15,8 +15,8 @@
 | `from manim import *` | `from real_time_manim import *` | 同一个命名空间（RTM 自带 ManimCE） |
 | `self.play(...)` | `win.play(...)` | RTM 的播放统一走窗口；`self.play` 在窗口绑定后也能用，场景内部会调 `self.play` 的方法（如 `move_camera`）要先写 `self.play = win.play` |
 | `self.wait(1)` | `win.play(Wait(1))` | `Wait` 从 `real_time_manim.vulkan_bind` 导入（顶级 `from real_time_manim import *` 也有） |
-| `-ql / -qm / -qh / -qp / -qk` | 无 | 画质只有 1920×1080@60 一档，其它请求强制纠正并打印 `[rtm] forcing ...` |
-| `--fps 30` | 无 | 帧率只有 60 |
+| `-ql / -qm / -qh / -qp / -qk` | 无 | RTM 不分画质档：尺寸用 `MLWindow(w, h)`，帧率用 `fps=` |
+| `--fps 30` | `fast_record_scene(..., fps=30)` | 整数 1–240，照做 |
 | `-o 名称` | `out_path="xxx.mp4"` | 直接给带 `.mp4` 的文件路径 |
 | `--format png` / `-s`（存最后一帧） | `FrameServer.save_frame(t, path)` / `segment=(a, b)` | 任意帧 O(1) 存 PNG；区间导出 BMP 目录 |
 | `--save_sections` / `next_section` | 无（不产任何文件） | 拆成多个场景分别录，或用 ffmpeg 切 |

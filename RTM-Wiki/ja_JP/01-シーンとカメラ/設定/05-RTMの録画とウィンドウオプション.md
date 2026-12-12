@@ -183,7 +183,7 @@ if __name__ == "__main__" and ("fps" in sys.argv[1:] or not sys.argv[1:]):
 
 `fps=30`の実行はコンソールに`[rtm] forcing 60 fps: RTM supports high quality only (asked for 30)`と表示し、その後も60fpsでクリップを生成します。したがって動画内では2つのクリップはそれぞれ114フレーム / 1.90秒で、フレームごとに完全に一致し、ラベルのテキストだけが異なります。
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-fps-60.mp4" controls width="560"></video>
 
 > 注意: 30fpsのクリップが欲しい場合は、まず60fpsでレンダリングし、その後`ffmpeg -i in.mp4 -r 30 out.mp4`で変換してください。`fps=30`を直接指定してもヒントが1行表示されるだけです。`MLWindow`の`w`/`h`も同様で、1920×1080以外の要求は強制修正されます（次のセクションに実映像があります）。
 
@@ -281,7 +281,7 @@ if __name__ == "__main__" and ("record_scene" in sys.argv[1:] or not sys.argv[1:
 ### `MLWindow(w, h, hidden)`（ウィンドウとフレーム）
 
 ```python
-def __init__(self, w=1920, h=1080, hidden=None):
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ```
 
 | 引数 | 型 | 既定値 | 説明 |
@@ -306,7 +306,7 @@ from real_time_manim.vulkan_bind import MLWindow, Wait
 from real_time_manim.record import fast_record_scene, record_scene
 
 class MLWindowDemo(Scene):
-    SIZE = "MLWindow(960, 540)  hidden=True"   # ウィンドウパラメータ: サイズ + 非表示かどうか
+    SIZE = "MLWindow(960, 540)"   # ウィンドウパラメータ: サイズ + 非表示かどうか
     W, H = 960, 540   # ウィンドウサイズ: 他の値は1920x1080に強制修正される
 
     def construct(self):
@@ -322,20 +322,20 @@ class MLWindowDemo(Scene):
 
 
 class MLWindowBig(MLWindowDemo):
-    SIZE = "MLWindow(3840, 2160)  hidden=False"   # 4K + 可視ウィンドウを要求: それでも1920x1080に強制修正される
-    W, H = 3840, 2160   # 4Kサイズ: 強制修正ヒントをトリガーするためだけに使用
+    SIZE = "MLWindow(1080, 1080)"   # 4K + 可視ウィンドウを要求: それでも1920x1080に強制修正される
+    W, H = 1080, 1080   # 4Kサイズ: 強制修正ヒントをトリガーするためだけに使用
 
 
 if __name__ == "__main__" and ("mlwindow" in sys.argv[1:] or not sys.argv[1:]):
     fast_record_scene(MLWindowDemo, out_path="mlwin_small.mp4", hidden=True, verbose=True)   # hidden=True: ウィンドウは表示されない
-    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=False, verbose=True)   # hidden=False: レンダリング中にウィンドウを表示
+    fast_record_scene(MLWindowBig, out_path="mlwin_big.mp4", hidden=True, verbose=True)   # hidden=False: レンダリング中にウィンドウを表示
 ```
 
 このコードの動作：`MLWindowDemo`はラベルに`MLWindow(960, 540)`要求を表示し、`MLWindowBig`は`MLWindow(3840, 2160)`を要求します。2つの録画はそれぞれ`hidden=True`（ポップアップなし）と`hidden=False`（ポップアップあり）を使用します。
 
 コンソールにはそれぞれ1回強制修正ヒントが表示されます。動画内では2つのクリップはラベルのテキスト以外は完全に同じです。540pの要求は1080pになり、4Kの要求も1080pになり、ウィンドウがポップアップするかどうかは画像に影響しません。
 
-<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow.mp4" controls width="560"></video>
+<video src="../../../en_US/01-Scenes-and-Cameras/Configuration/assets/RTM output/05-RTM-Record-and-Window-Options-mlwindow-540.mp4" controls width="560"></video>
 
 > 注意:
 >
