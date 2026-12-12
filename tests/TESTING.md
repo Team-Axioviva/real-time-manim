@@ -82,7 +82,7 @@ losing ink (a dropped shape, a vanished label) is the failure that matters.
   wiki README quotes, and a frame over **4.0** is counted as bad. The twins
   (`ManimCE output/`) are gitignored, so this runs against a working tree that
   has them (`--wiki DIR`), not in CI; `--fill` renders a missing twin through
-  the dev-only `tools/` checkout (twin scripts + `manimce_shim`).
+  the dev-only `tools/wiki/` checkout (twin scripts + `manimce_shim`).
 
   ```bash
   python scripts/wiki_parity.py --wiki /path/to/RTM-Wiki --json out/parity.json

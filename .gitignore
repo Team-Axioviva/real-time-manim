@@ -50,8 +50,13 @@ syntax_compare/
 Thumbs.db
 
 # ---- Not published in the remote repository ----
-/tools/
 /docs/
 /examples/
 /run.py
 /run_all.py
+
+# `tools/` used to be scratch.  It is now the maintained dev tooling (wiki
+# pipeline, parity sweep, probes, bench extras) and is tracked; only its
+# generated bits stay out.
+/tools/media/
+/tools/**/__pycache__/
