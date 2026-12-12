@@ -857,14 +857,14 @@ class RecordingMixin:
         """
         if not self._vt_enabled():
             return False
-        start = getattr(self.dll, "Vulkan_VTStart", None)
-        if start is None:
+        vt_start = getattr(self.dll, "Vulkan_VTStart", None)
+        if vt_start is None:
             print("[FastRecord] this build has no Vulkan_VTStart; using the "
                   "x264 pipe (set RTM_MAC_VT=0 to silence this)")
             return False
-        start.restype = ctypes.c_int
-        start.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int,
-                          ctypes.c_int, ctypes.c_int]
+        vt_start.restype = ctypes.c_int
+        vt_start.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int,
+                             ctypes.c_int, ctypes.c_int]
         # AVAssetWriter refuses to start on an existing file ("Cannot Save",
         # -11823) and `overwrite=True` only skips fast_record_scene's own
         # guard -- the pipe relies on `ffmpeg -y` for this.
@@ -873,7 +873,7 @@ class RecordingMixin:
         except FileNotFoundError:
             pass
         bitrate = int(os.environ.get("RTM_VT_BITRATE", "12000000"))
-        if not start(os.fsencode(self._fast_record_path), w, h, fps, bitrate):
+        if not vt_start(os.fsencode(self._fast_record_path), w, h, fps, bitrate):
             print("[FastRecord] VideoToolbox unavailable; using the x264 pipe")
             return False
         self._vt_mode = True
@@ -889,12 +889,12 @@ class RecordingMixin:
     def _capture_fast_frame(self):
         """Capture one frame through whichever fast-record path is active."""
         if getattr(self, "_vt_mode", False):
-            capture = getattr(self.dll, "Vulkan_VTCapture", None)
-            if capture is None:
+            vt_capture = getattr(self.dll, "Vulkan_VTCapture", None)
+            if vt_capture is None:
                 raise RuntimeError("Vulkan_VTCapture is missing from this build")
-            capture.restype = ctypes.c_int
-            capture.argtypes = [ctypes.c_int]
-            if not capture(int(self._fast_record_frame_idx)):
+            vt_capture.restype = ctypes.c_int
+            vt_capture.argtypes = [ctypes.c_int]
+            if not vt_capture(int(self._fast_record_frame_idx)):
                 raise RuntimeError(
                     "VideoToolbox capture failed at frame %d"
                     % self._fast_record_frame_idx)

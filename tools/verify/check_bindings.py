@@ -151,9 +151,12 @@ def canon_ctypes(expr: str) -> str:
     e = re.sub(r"\s+", " ", expr.strip())
     if e.startswith("#"):
         return "?"
-    while e.startswith("ctypes."):
-        e = e[len("ctypes."):]
-    e = e.removeprefix("wintypes.")
+    # Strip the module prefix at EVERY level, not just the outer one: a
+    # `ctypes.POINTER(ctypes.POINTER(ctypes.c_double))` binding (which is what
+    # `const double *const *` needs) used to canonicalise to
+    # "POINTER(ctypes.c_double)*", so the checker reported a mismatch against
+    # its own spelling.  A double pointer is legal and common (AddBezierRun).
+    e = e.replace("ctypes.", "").replace("wintypes.", "")
 
     stars = 0
     wrapped = _unwrap(e, "POINTER")

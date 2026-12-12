@@ -245,9 +245,15 @@ class PaintMixin:
         offx = (ctypes.c_float * count)()
         offy = (ctypes.c_float * count)()
         bdy = (ctypes.c_float * count)()
-        frow = (ctypes.c_void_p * count)()
+        # `platform.h` declares these two as `const double *const *`, and the
+        # binding matches it.  The addresses come from numpy (`data` is a
+        # void*), so build them as `double*` arrays and let ctypes keep the
+        # type honest -- a `c_void_p` array raises ArgumentError against a
+        # `POINTER(POINTER(c_double))` signature (issue found when the
+        # binding test started running).
+        frow = (ctypes.POINTER(ctypes.c_double) * count)()
         fn = (ctypes.c_int * count)()
-        srow = (ctypes.c_void_p * count)()
+        srow = (ctypes.POINTER(ctypes.c_double) * count)()
         sn = (ctypes.c_int * count)()
         alphas = (ctypes.c_float * count)()
         for i, (pts, n, sc, ax, ay, dx, dy, by,
@@ -260,9 +266,13 @@ class PaintMixin:
             offx[i] = dx
             offy[i] = dy
             bdy[i] = by
-            frow[i] = fill_rows.ctypes.data
+            frow[i] = ctypes.cast(fill_rows.ctypes.data,
+                                  ctypes.POINTER(ctypes.c_double))
             fn[i] = len(fill_rows)
-            srow[i] = stroke_rows.ctypes.data if len(stroke_rows) else 0
+            srow[i] = (ctypes.cast(stroke_rows.ctypes.data,
+                                   ctypes.POINTER(ctypes.c_double))
+                       if len(stroke_rows) else
+                       ctypes.POINTER(ctypes.c_double)())
             sn[i] = len(stroke_rows)
             alphas[i] = al
         self._add_bezier_run(count, pts_p, counts, scale, ox, oy, offx, offy,

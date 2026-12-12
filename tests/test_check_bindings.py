@@ -27,8 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-pytest.importorskip("tools.check_bindings", reason="dev-only test: needs the sibling tools/ checkout")
-from tools.check_bindings import (
+pytest.importorskip("tools.verify.check_bindings", reason="dev-only test: needs the sibling tools/ checkout")
+from tools.verify.check_bindings import (
     SELFTEST_CASES,
     check,
     python_roots,

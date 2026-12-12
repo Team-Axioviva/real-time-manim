@@ -25,6 +25,13 @@ import real_time_manim.typst_support as ts
 from manim import MathTex
 from real_time_manim.window import mathtex as mh  # noqa: F401  (installs dispatch)
 
+from _latex_ready import LATEX_OK, LATEX_WHY  # noqa: E402
+
+#: Tests that compare against the LaTeX renderer (or force the LaTeX path).
+#: They are pure-Typst tests only in the sense that the *other* side needs
+#: `latex` + `dvisvgm` + `standalone.cls` + `preview.sty`.
+needs_latex = pytest.mark.skipif(not LATEX_OK, reason=LATEX_WHY)
+
 pytestmark = pytest.mark.skipif(
     not ts.ENABLED, reason="typst layer disabled (RTM_TYPST=0 or typst missing)"
 )
@@ -121,6 +128,7 @@ def _leaf_count(mob):
     return sum(_leaf_count(sub) for sub in mob.submobjects)
 
 
+@needs_latex
 @pytest.mark.parametrize("latex", [
     r"\vec{v}",
     r"\bar{x}",
@@ -173,6 +181,7 @@ def test_convertible_mathtex_skips_latex(latex_calls):
     assert leaves and all(g.get_num_points() > 0 for g in leaves)
 
 
+@needs_latex
 def test_unconvertible_mathtex_uses_latex(latex_calls):
     MathTex(r"\begin{cases} 1 & x > 0 \\ 0 & x \leq 0 \end{cases}")
     assert len(latex_calls) == 1
@@ -217,6 +226,7 @@ def test_color_map_applied(latex_calls):
     assert m.get_part_by_tex("a")[0].get_color() != RED
 
 
+@needs_latex
 def test_typst_compile_error_falls_back(monkeypatch, latex_calls):
     def boom(*args, **kwargs):
         raise RuntimeError("injected typst failure")
@@ -227,6 +237,7 @@ def test_typst_compile_error_falls_back(monkeypatch, latex_calls):
     assert m.submobjects
 
 
+@needs_latex
 def test_disabled_flag_uses_latex(monkeypatch, latex_calls):
     monkeypatch.setattr(ts, "ENABLED", False)
     MathTex(r"\frac{a}{b}")

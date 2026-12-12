@@ -375,9 +375,13 @@ class CoreMixin:
                 ctypes.POINTER(ctypes.c_float),    # parent offset x
                 ctypes.POINTER(ctypes.c_float),    # parent offset y
                 ctypes.POINTER(ctypes.c_float),    # baseline shift y
-                ctypes.POINTER(ctypes.c_void_p),   # per-glyph fill rows
+                # double** (platform.h: `const double *const *fill_rows`).
+                # It was declared as `c_void_p*`, which is the same 8-byte
+                # pointer at runtime but not what the C prototype says -- the
+                # binding checker flags it once it is allowed to run (#170).
+                ctypes.POINTER(ctypes.POINTER(ctypes.c_double)),
                 ctypes.POINTER(ctypes.c_int),      # fill row counts
-                ctypes.POINTER(ctypes.c_void_p),   # per-glyph stroke rows
+                ctypes.POINTER(ctypes.POINTER(ctypes.c_double)),
                 ctypes.POINTER(ctypes.c_int),      # stroke row counts
                 ctypes.POINTER(ctypes.c_float),    # animation alpha
             ]

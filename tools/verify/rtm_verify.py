@@ -112,7 +112,11 @@ def window_available():
     """True if a hidden Vulkan window can be created on this machine."""
     try:
         from real_time_manim.vulkan_bind import MLWindow
-        w = MLWindow(320, 180, hidden=True)
+        # 320x320, not 320x180: the output-format validator rejects a side
+        # below MIN_SIDE (320), and `OutputFormatError` here silently turned
+        # "can this machine open a window" into False -- five tests skipped
+        # themselves without saying why.
+        w = MLWindow(320, 320, hidden=True)
         try:
             w.close()
         except Exception:

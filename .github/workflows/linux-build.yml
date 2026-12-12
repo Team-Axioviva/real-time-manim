@@ -1,6 +1,10 @@
 name: linux-build
 
 on:
+  # A release commit touches no `native/**` file, so the path filters would
+  # skip the very build the tag is about: allow an on-demand run of the exact
+  # revision being released.
+  workflow_dispatch:
   push:
     paths:
       - "native/**"

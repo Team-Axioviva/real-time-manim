@@ -28,6 +28,8 @@ if str(ROOT) not in sys.path:
 import real_time_manim.vulkan_bind  # noqa: F401  (registers the MathTex monkeypatch)
 from manim import Tex
 
+from _latex_ready import LATEX_OK, LATEX_WHY  # noqa: E402
+
 pytestmark = pytest.mark.skipif(
     shutil.which("latex") is None, reason="LaTeX is not installed"
 )

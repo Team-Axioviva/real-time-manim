@@ -22,24 +22,48 @@ python -m pytest tests -q -k "transform and not slow"
 
 ## TeX: what the LaTeX suites need
 
-Nine modules build `Tex` / `MathTex` (or `LabeledDot`, which wraps a `Tex`), and manim's TeX
-pipeline shells out to `latex` and `dvisvgm`.  Without a TeX install they skip with
-"LaTeX is not installed" instead of failing.
+Thirteen modules build `Tex` / `MathTex` (or `LabeledDot`, `Brace`, `Matrix`..., which wrap one),
+and manim's pipeline is `latex` -> `.dvi` -> `dvisvgm` -> `.svg`.  A machine with **no** TeX
+skips them; a machine with a *partial* TeX must not fail them, so the gate is
+`tests/_latex_ready.py`: it requires `latex`, `dvisvgm` **and** `standalone.cls` (manim's
+template class) and the skip message names whichever is missing.  `shutil.which("latex")` alone
+was not enough -- a minimal TeX Live ships the compiler without `standalone.cls`, which turned
+53 skips into 49 failures inside `tex_file_writing`.
 
-The packages manim's default template needs (`standalone`, `physics`, `doublestroke` for
-`dsfont.sty`, `preview` for the dvisvgm round trip, plus the usual `amsmath`/`xcolor`/`microtype`
-set) are all in a medium TeX Live.  On NixOS:
+Verified composition (all of these compile the suite):
 
 ```bash
+# minimal, ~200 MB
+nix-shell -p 'with import <nixpkgs> {}; texlive.combine {
+  inherit (texlive) scheme-small standalone dvisvgm preview; }'
+
+# the older recipe, also fine
 nix-shell -p 'with import <nixpkgs> {}; texlive.combine {
   inherit (texlive) scheme-medium standalone physics doublestroke calligra
                    wasysym ragged2e contour microtype preview; }'
 ```
 
-On Debian/Ubuntu: `apt install texlive-latex-extra texlive-science dvisvgm` (the full set is
-`texlive-full`).  With TeX and `ffmpeg` on `PATH` the suite is fully green here:
-**1080 passed, 76 skipped, 0 failed** (the remaining skips are the dev-only `tools/` files, the
-typst layer and the Windows-only prototypes).
+On Debian/Ubuntu: `apt install texlive-latex-extra texlive-science dvisvgm` (`texlive-full` is
+the safe overkill).
+
+Three states, all measured on one machine:
+
+| formula backend | result |
+| --- | --- |
+| none (no TeX, no `typst`) | **1263 passed / 144 skipped / 0 failed** |
+| `pip install "real-time-manim[typst]"` | **1309 passed / 98 skipped / 0 failed** |
+| Typst **and** TeX (the `nix-shell` recipe above) | **1392 passed / 15 skipped / 0 failed** |
+
+With a TeX install, the 15 remaining skips are: 6 `play02_text_diff_verdict` cases that need the
+wiki's sample videos, 1 Windows-only `user32` prototype test, 1 `run_all.py` batch script, and the
+three opt-ins (`RTM_BASELINE`, `RTM_PERF`, the wiki-video pack).  Nothing is skipped for a missing
+formula backend any more.
+
+The Typst route is the no-TeX alternative, and it is not a full substitute: it covers only the
+`MathTex` subset its converter recognises, so `Tex`, `Brace.get_text`, `Matrix`, `BulletedList` and
+axis labels still need the LaTeX toolchain.  Those tests are guarded separately
+(`test_typst_support.py::needs_latex`, `_formula_why()` in the dev-only graphics packs) so a Typst
+install produces skips, never failures.
 
 ## Verifying `jobs=N` without a GPU
 
