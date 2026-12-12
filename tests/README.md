@@ -44,10 +44,21 @@ nix-shell -p 'with import <nixpkgs> {}; texlive.combine {
 ```
 
 On Debian/Ubuntu: `apt install texlive-latex-extra texlive-science dvisvgm` (`texlive-full` is
-the safe overkill).  Without a formula backend the suite is **1263 passed / 144 skipped / 0
-failed**; with one, the 72 formula tests run (their result is in the PR that added
-`_latex_ready.py`).  The Typst route is the no-TeX alternative: `pip install
-"real-time-manim[typst]"`.
+the safe overkill).
+
+Three states, all measured on one machine:
+
+| formula backend | result |
+| --- | --- |
+| none (no TeX, no `typst`) | **1263 passed / 144 skipped / 0 failed** |
+| `pip install "real-time-manim[typst]"` | **1309 passed / 98 skipped / 0 failed** |
+| TeX (`standalone` + `preview` + `dvisvgm`) | the 72 formula tests and the 11 cross-checks in `test_typst_support.py` run too |
+
+The Typst route is the no-TeX alternative, and it is not a full substitute: it covers only the
+`MathTex` subset its converter recognises, so `Tex`, `Brace.get_text`, `Matrix`, `BulletedList` and
+axis labels still need the LaTeX toolchain.  Those tests are guarded separately
+(`test_typst_support.py::needs_latex`, `_formula_why()` in the dev-only graphics packs) so a Typst
+install produces skips, never failures.
 
 ## Verifying `jobs=N` without a GPU
 

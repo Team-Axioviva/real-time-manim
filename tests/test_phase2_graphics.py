@@ -60,13 +60,16 @@ def _run(name, build, expect_anim=False):
 # --------------------------------------------------------------------------
 
 def _formula_why():
-    """Why a formula-dependent test cannot run here (empty when it can)."""
+    """Why a formula-dependent test cannot run here (empty when it can).
+
+    The Typst layer only covers the MathTex strings its converter recognises
+    (fractions, roots, scripts, matrices, accents, a greek/symbol table).  The
+    graphics here build *arbitrary* formulas -- `Brace.get_text`, `Matrix`,
+    `BulletedList`, axis labels -- so "pip install typst" is not a formula
+    backend for them; the LaTeX toolchain is.
+    """
     from _latex_ready import LATEX_OK, LATEX_WHY
-    import importlib.util
-    if LATEX_OK or importlib.util.find_spec("typst") is not None:
-        return ""
-    return ("no formula backend: %s, and the Typst path needs "
-            "`pip install real-time-manim[typst]`" % LATEX_WHY)
+    return "" if LATEX_OK else LATEX_WHY
 
 
 def test_angle():
