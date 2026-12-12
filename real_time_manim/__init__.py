@@ -1,10 +1,13 @@
 """real-time-manim — a Vulkan-accelerated real-time backend for ManimCE.
 
 **Agent-facing reference:** ``real_time_manim.agent_docs()`` returns the
-directory shipped with the package that holds ``llms.txt``, ``AGENTS.md`` and
-the condensed agent wiki (``README``, ``runtime``, ``scene-camera``,
-``gotchas``, ``patterns``, ``runbook``, ...).  Start with ``llms.txt`` and
-``README.md``; the same files live in the repository under ``RTM-Wiki/agent/``.
+directory that holds ``llms.txt``, ``llms-full.txt``, ``AGENTS.md`` and the
+condensed agent wiki (``README``, ``runtime``, ``scene-camera``, ``gotchas``,
+``patterns``, ``runbook``, ...); ``llms()`` returns the index as text and
+``llms(full=True)`` the whole wiki in one string.  ``python -m real_time_manim``
+prints the same thing from a shell.  Start with ``llms.txt`` and ``README.md``;
+in a source checkout the files are at the repository root and in
+``RTM-Wiki/agent/``.
 
 
 ``import real_time_manim`` gives you **everything**: RTM's own renderer plus the
