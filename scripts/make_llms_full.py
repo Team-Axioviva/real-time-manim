@@ -24,6 +24,7 @@ OUT = os.path.join(ROOT, "llms-full.txt")
 #: Read order -- the same order `RTM-Wiki/agent/README.md` §8 recommends.
 ORDER = (
     "README.md",
+    "setup.md",
     "runtime.md",
     "scene-camera.md",
     "patterns.md",

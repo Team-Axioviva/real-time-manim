@@ -14,12 +14,15 @@
 
 > **Making a video a person will watch?** Read [`runbook.md`](RTM-Wiki/agent/runbook.md) top to bottom before writing code: storyboard table, a tested scaffold, beat timings, stills QA thresholds, a symptom→fix table. [`filmcraft.md`](RTM-Wiki/agent/filmcraft.md) explains why those numbers are what they are. The five-line scene in the agent README is the *smallest runnable scene*, not a film.
 
+**On a new machine, or a traceback before the first frame?** Read [`setup.md`](RTM-Wiki/agent/setup.md) first: it has a ten-second triage, the one-second render that proves GPU + ffmpeg + encoder, and the four prerequisites (display, Vulkan driver, `ffmpeg`, fonts).
+
 Start with the agent-facing condensed reference (`RTM-Wiki/agent/README.md`) — it has the facts, hard constraints, entry points, execution modes, a file map, and a suggested read order. **Every agent page is English and self-contained**; there are no translations of them, so read these and do not go looking for a localized copy. The human manual (11 languages) lives in `RTM-Wiki/`; its source of truth is `RTM-Wiki/zh_CN/`, `RTM-Wiki/en_US/` mirrors it, and a translation may lag a revision behind. The source tree is `real_time_manim/`: on any doc conflict, the source wins. Report bugs as issues with a minimal runnable Scene; wiki errors are fixed by PR, not issues.
 
 ## Documentation
 
 - [Whole agent wiki in one file](llms-full.txt): `llms.txt` plus every `RTM-Wiki/agent/*.md`, concatenated in the same read order (~700 KB) — for a tool that can only fetch or paste one file; regenerate with `python scripts/make_llms_full.py`
 - [Agent wiki (start here)](RTM-Wiki/agent/README.md): condensed agent-facing reference: facts, constraints, entry points, file map, read order
+- [Setup & first run](RTM-Wiki/agent/setup.md): install per platform, display/Xvfb, GPU pick, ffmpeg + encoders, fonts, math, env vars, caches, container recipe, setup symptom→fix, and a one-second probe that proves the machine works
 - [Output format contract (validator + tested matrix)](RESOLUTION_PLAN.md): the accepted range, why the warning, the aspect rule, and the measured verification matrix
 - [Runtime: install, MLWindow, recording, Timeline](RTM-Wiki/agent/runtime.md)
 - [Scenes & cameras](RTM-Wiki/agent/scene-camera.md): scene lifecycle, play/wait, cameras, config

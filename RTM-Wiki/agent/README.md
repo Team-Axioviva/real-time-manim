@@ -137,6 +137,7 @@ Two more RTM-specific behaviours worth knowing:
 
 | File | Covers | zh_CN source |
 | --- | --- | --- |
+| `setup.md` | **The machine before the scene**: install per platform, display/Xvfb, GPU pick, ffmpeg/encoders, fonts, math, env vars, caches, container recipe, setup symptom→fix | `00-新手入门/01-安装` |
 | `runtime.md` | Install, run, `MLWindow`, recording, arbitrary frames, Timeline | `00-新手入门/` |
 | `scene-camera.md` | Scene lifecycle, play/wait, add-to-screen, sections/audio, dedicated scenes, cameras, config | `01-场景与相机/` |
 | `mobject.md` | Construct/containers, placement, measure, transform, style, copy, updaters, animate syntax, ValueTracker | `02-Mobject通用/` |
@@ -177,6 +178,8 @@ Conventions: **write everything in English**; keep identifiers/code/error string
 ## 8. Suggested read order (bot)
 
 1. Read this README for the global picture and constraints.
+   **New machine or a traceback before the first frame?** Read `setup.md` first — display, GPU,
+   ffmpeg, fonts and the one-second probe that proves all four.
 2. **If the task is “make a video”, read `runbook.md` now and follow it in order.** It includes the scaffold and every threshold; the domain files are only needed when you replace the subject.
 3. Read the domain file for the task (see file map).
 4. For errors/edge behavior, read `gotchas.md`.

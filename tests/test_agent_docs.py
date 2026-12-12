@@ -18,6 +18,7 @@ import pytest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENT = os.path.join(REPO, "RTM-Wiki", "agent")
+SETUP = os.path.join(AGENT, "setup.md")
 LLMS = os.path.join(REPO, "llms.txt")
 LLMS_FULL = os.path.join(REPO, "llms-full.txt")
 
@@ -186,3 +187,26 @@ def test_sdist_lists_the_agent_docs():
 
 def test_setup_py_parses():
     ast.parse(_read(os.path.join(REPO, "setup.py")))
+
+
+def _python_blocks(path):
+    return re.findall(r"```python\n(.*?)```", _read(path), re.S)
+
+
+def test_setup_snippets_compile():
+    """Every Python block in the setup page is real code, not pseudocode."""
+    blocks = _python_blocks(SETUP)
+    assert len(blocks) >= 2, "setup.md lost its triage / probe snippets"
+    for index, block in enumerate(blocks):
+        compile(block, "setup.md block %d" % index, "exec")
+
+
+def test_setup_triage_runs(tmp_path):
+    """The triage block an agent is told to run first must actually run."""
+    triage = _python_blocks(SETUP)[0]
+    env = dict(os.environ, PYTHONPATH=REPO)
+    proc = subprocess.run([sys.executable, "-c", triage], cwd=str(tmp_path),
+                          env=env, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    for label in ("package", "native lib", "display", "ffmpeg"):
+        assert label in proc.stdout, "triage printed no %r line" % label

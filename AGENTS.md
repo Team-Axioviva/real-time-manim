@@ -42,7 +42,7 @@ Core mental model (from the agent README §5): **the data model is ManimCE** —
 
 RTM is a library, not a CLI. A video is a `Scene` subclass whose `construct()` drives an `MLWindow`, plus a recorder call.
 
-**If the goal is a film a person will watch, follow [`RTM-Wiki/agent/runbook.md`](RTM-Wiki/agent/runbook.md) top to bottom before writing code.** It has the preflight/storyboard table, a complete tested scaffold, exact beat timings, HUD zones and sizes, the stills QA thresholds, recording/verification commands and a symptom→fix table. The scene below is the minimal runnable shape, not a film.
+**On a new machine, start with [`RTM-Wiki/agent/setup.md`](RTM-Wiki/agent/setup.md)** (display, GPU, ffmpeg, fonts, a one-second probe). **If the goal is a film a person will watch, follow [`RTM-Wiki/agent/runbook.md`](RTM-Wiki/agent/runbook.md) top to bottom before writing code.** It has the preflight/storyboard table, a complete tested scaffold, exact beat timings, HUD zones and sizes, the stills QA thresholds, recording/verification commands and a symptom→fix table. The scene below is the minimal runnable shape, not a film.
 
 **Setup** (only if not installed): `pip install real-time-manim`; macOS additionally `brew install molten-vk`; any recording additionally needs `ffmpeg` on `PATH`. Math without LaTeX: `pip install "real-time-manim[typst]"`.
 
