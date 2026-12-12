@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""`tools/wiki_render.py` publish guards (no GPU / no window / no images).
+"""`tools/wiki/wiki_render.py` publish guards (no GPU / no window / no images).
 
 Layout matters: a page script lives at `<assets>/RTM code/<page>.py`, its
 fragments in `<assets>/RTM code/final/`, and the published clips in
@@ -27,8 +27,8 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import pytest
-pytest.importorskip("tools.wiki_render", reason="dev-only test: needs the sibling tools/ checkout")
-from tools import wiki_render  # noqa: E402
+pytest.importorskip("tools.wiki.wiki_render", reason="dev-only test: needs the sibling tools/ checkout")
+from tools.wiki import wiki_render  # noqa: E402
 
 PAGE_A = '''
 PAGE = "A"
