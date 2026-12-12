@@ -234,7 +234,7 @@ def request_readback(self)
 ### `MLWindow.start_record` / `stop_record`
 
 ```python
-def start_record(self, path="output.mp4", fps=60)
+def start_record(self, path="output.mp4", fps=None)
 def stop_record(self)
 ```
 
@@ -257,7 +257,7 @@ def stop_record(self)
 ### `MLWindow.enable_fast_record` / `_finish_fast_record` (internal)
 
 ```python
-def enable_fast_record(self, path, fps=60, segment=None, hidden=True, count_only=False)
+def enable_fast_record(self, path, fps=None, segment=None, hidden=True, count_only=False)
 def _finish_fast_record(self)          # internal finish-up
 ```
 
@@ -373,7 +373,7 @@ def build_timeline(self)
 ## `fast_record_scene`
 
 ```python
-def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True, count_only=False, segment=None, overwrite=True, cleanup=True, verbose=True, jobs=None) -> Dict[str, Any]
+def fast_record_scene(scene, out_path=None, *, fps=None, width=None, height=None, hidden=True, count_only=False, segment=None, overwrite=True, cleanup=True, verbose=True, jobs=None, encoder=None, crf=None, preset=None, bitrate=None, threads=None, vaapi_device=None, device=None) -> Dict[str, Any]
 ```
 
 - `ret`: `dict` `{out_path, windows, files, with_audio}` — `out_path` destination; `windows` path handed to each recorder; `files` files present on disk; `with_audio` whether an audio track was muxed.
@@ -427,7 +427,7 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True, count_only=F
 - `eg`:
   ```python
   fast_record_scene(MyScene)                        # ~/Downloads/output.mp4
-  fast_record_scene(MyScene, "preview.mp4", fps=60, hidden=False)
+  fast_record_scene(MyScene, "preview.mp4", hidden=False)
   fast_record_scene(MyScene, jobs=4)
   ```
 - `see`: ../zh_CN/00-快速开始/04-录制视频.md
@@ -435,7 +435,7 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True, count_only=F
 ## `record_scene`
 
 ```python
-def record_scene(scene, out_path=None, *, fps=60, overwrite=True, cleanup=True, verbose=True) -> Dict[str, Any]
+def record_scene(scene, out_path=None, *, fps=None, width=None, height=None, overwrite=True, cleanup=True, verbose=True) -> Dict[str, Any]
 ```
 
 - `ret`: `dict` `{out_path, windows, files, with_audio}` (same shape as `fast_record_scene`).
@@ -488,7 +488,7 @@ def __init__(self, scene_cls, width=1920, height=1080, max_workers=4, max_pendin
 | `save_frame(self, t, path, quality=6)` | `path`; render → read → PNG (synchronous) |
 | `save_frame_async(self, t, path, quality=6)` | `Future`; render on main thread, encode/write on pool |
 | `export_frames(self, out_dir, times, async_=True)` | `list[str]`; writes `f_{i:05d}_t{t:.3f}.png` |
-| `frame_times(self, fps=60)` | `list[float]`; evaluation time of every frame (from `Timeline.frame_times`) |
+| `frame_times(self, fps=None)` | `list[float]`; evaluation time of every frame (from `Timeline.frame_times`) |
 | `flush(self)` | none; join pending writes |
 | `close(self)` | none; flush, shut pool, close window |
 
@@ -537,7 +537,7 @@ def contact_sheet(scene, times=None, out_path="frames/contact_sheet.png", *,
 
 ```python
 class FramePreview
-def __init__(self, scene_cls, fps=60, out_dir="frames", use_bar=True, width=None, height=None, verbose=True, controls="input", position=None)
+def __init__(self, scene_cls, fps=None, out_dir="frames", use_bar=True, width=None, height=None, verbose=True, controls="input", position=None)
 ```
 
 - `ret`: a still window + input bar; nothing plays on open; each seek is one O(1) draw.
@@ -603,8 +603,8 @@ def __init__(self, window, scene, strict=False)
 | `evaluate(self, t, dt=0.0, drive=True)` | none; set mobjects to their state at `t` (no draw) |
 | `render_at(self, t, readback=False, frame_dt=None)` | `bool`; evaluate + draw + present. `False` if the window is gone |
 | `screenshot_at(self, t, path)` | `render_at(t, readback=True)` then `window.screenshot(path)` |
-| `render_mp4(self, path, fps=60, duration=None, realtime=False)` | `path`; walk the schedule forward and encode with ffmpeg |
-| `frame_times(self, fps=60)` | `list[float]`; per-play local grids (matches what `play()` writes) |
+| `render_mp4(self, path, fps=None, duration=None, realtime=False)` | `path`; walk the schedule forward and encode with ffmpeg |
+| `frame_times(self, fps=None)` | `list[float]`; per-play local grids (matches what `play()` writes); `None` = the server's own rate |
 | `stateful_names(self)` | `list[str]`; class names of scheduled stateful animations |
 | `finish_all(self)` | none; apply every entry's `finish()` once |
 | `stop_conditions(self, t=None)` | `list`; scheduled `Wait.stop_condition` callables |

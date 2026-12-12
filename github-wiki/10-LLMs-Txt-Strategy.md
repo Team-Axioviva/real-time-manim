@@ -2,7 +2,7 @@
 
 # 10 The llms.txt Strategy
 
-`llms.txt` is 37 lines and 3 KB. The test it is written against is simple: **an agent that reads only this file should already write different code than one that read nothing.** This page walks through the file line by line, so you can see exactly what experience it hands over.
+`llms.txt` is 48 lines and 5.3 KB, in two blocks: a summary plus a **Characteristics** section that lists the facts an agent gets wrong, and the index. The test it is written against is simple: **an agent that reads only this file should already write different code than one that read nothing.** This page walks through the file line by line, so you can see exactly what experience it hands over.
 
 ## The summary clause by clause
 
@@ -11,7 +11,7 @@ The blockquote is one sentence with six facts in it. Each clause is there becaus
 | Clause in `llms.txt` | What the agent now does | What it prevents |
 | --- | --- | --- |
 | "drives ManimCE's own Mobject/Animation model" | reuses every ManimCE shape, animation and colour instead of looking for RTM-specific equivalents | inventing an API, or assuming RTM is a fork with its own vocabulary |
-| "live 1920x1080@60 window" | stops asking for a resolution or frame rate | writing `MLWindow(960, 540)` and being surprised by `[rtm] forcing 1920x1080` |
+| "Output defaults to 1920x1080@60 and is configurable (any even 320-7680 px side, ... any integer 1-240 fps)" | asks for the size it needs, in the scene, and knows an absurd request raises a named error | writing `MLWindow(960, 540)` and getting 1080p (the old behaviour), or assuming a wrong size is silently accepted |
 | "1.9–2.8x faster MP4 recording" | treats recording as the normal path, and quotes a range rather than a promise | claiming "10× faster", or avoiding the recorder because it sounds expensive |
 | "O(1) frame seeking" | reaches for `FrameServer` when it needs one frame, instead of rendering the film | rendering 300 frames to look at frame 240 |
 | "MathTex via an in-process Typst backend" | writes `MathTex` without a LaTeX install, and knows `Tex` is the one that still needs it | refusing to write formulas on a machine without TeX Live |
@@ -26,15 +26,16 @@ After reading the file once, these are the behaviours it has — before opening 
 1. **Import order** — `import real_time_manim` first; `import manim` silently replaces the bundled copy.
 2. **No CLI** — the entry points are functions: `fast_record_scene`, `record_scene`, `FrameServer`, `FramePreview`, `MLWindow`, `Timeline`.
 3. **The scene shape** — `MLWindow(...)` → `win.scene = self` → `win.play(...)` → `win.close()`; the last two are mandatory, `atexit` is only a fallback.
-4. **Output defaults to 1920×1080 @ 60 fps** and is configurable: pass `w`, `h` and `fps=` (or set `RTM_RESOLUTION`/`RTM_FPS`); an absurd value raises `OutputFormatError` naming the rule.
-5. **Two recorders with two contracts** — `fast_record_scene` is hidden and frame-exact; `record_scene` shows a window and samples wall-clock frames.
-6. **Stills are cheap** — `FrameServer.save_frame(t, path)` renders one instant in ~10 ms; `FramePreview` is for scrubbing, not exporting.
-7. **Math without LaTeX** — `MathTex` works through the bundled Typst path; `Tex` still needs a TeX install.
-8. **ffmpeg is required** for video, and is not bundled.
-9. **One window per process** — parallelism is `jobs=N` (processes), not threads.
-10. **Where to look next** — `RTM-Wiki/agent/README.md` for constraints and the file map, then one domain file, then the code.
+4. **Output defaults to 1920×1080 @ 60 fps** and is configurable: pass `w`, `h` and `fps=` (or set `RTM_RESOLUTION`/`RTM_FPS`); an absurd value raises `OutputFormatError` naming the rule, and a non-16:9 aspect moves `config.frame_width` to `8 * w / h`.
+5. **The scene owns the format** — a recorder only overrides it when the caller names `width=`/`height=`/`fps=`; a visible window is sized by the window manager and the recorder scales the real drawable back, so sizes the screen cannot hold need `hidden=True`.
+6. **Two recorders with two contracts** — `fast_record_scene` is hidden and frame-exact; `record_scene` shows a window and samples wall-clock frames.
+7. **Stills are cheap** — `FrameServer.save_frame(t, path)` renders one instant in ~10 ms; `FramePreview` is for scrubbing, not exporting.
+8. **Math without LaTeX** — `MathTex` works through the bundled Typst path; `Tex` still needs a TeX install.
+9. **ffmpeg is required** for video, and is not bundled.
+10. **One window per process** — parallelism is `jobs=N` (processes), not threads.
+11. **Where to look next** — `RTM-Wiki/agent/README.md` for constraints and the file map, then one domain file, then the code.
 
-Items 1–9 are the "gotchas" an agent otherwise learns by reading a 200-line error; item 10 is why the file is an index rather than a manual.
+Items 1–10 are the "gotchas" an agent otherwise learns by reading a 200-line error; item 10 is why the file is an index rather than a manual.
 
 ## The twenty lines
 
