@@ -39,7 +39,13 @@ from manim import ThreeDAxes, ThreeDScene
 
 import real_time_manim.camera_state as cs
 
-DLL_PATH = os.path.join(REPO, "real_time_manim", "vulkan_core.dll")
+# The native library carries the platform's own name; hard-coding the DLL
+# made every one of these tests skip itself off Windows ("cannot be loaded:
+# invalid ELF header", or "not built" when only the .so exists).
+DLL_NAME = ("vulkan_core.dll" if sys.platform.startswith("win")
+            else "vulkan_core.dylib" if sys.platform == "darwin"
+            else "vulkan_core.so")
+DLL_PATH = os.path.join(REPO, "real_time_manim", DLL_NAME)
 MAX_VERTICES = 4194304            # native/draw_common.h
 PIXEL_W, PIXEL_H = 1920, 1080
 
@@ -154,11 +160,11 @@ def test_surface_points_project_to_manims_own_pixels(camera):
 
 def _load_dll():
     if not os.path.exists(DLL_PATH):
-        pytest.skip("vulkan_core.dll not built")
+        pytest.skip("%s not built" % DLL_NAME)
     try:
         dll = ctypes.CDLL(DLL_PATH)
     except OSError as exc:                              # pragma: no cover
-        pytest.skip("vulkan_core.dll cannot be loaded: %s" % exc)
+        pytest.skip("%s cannot be loaded: %s" % (DLL_NAME, exc))
     if not hasattr(dll, "RtmTest_VertexCount"):
         pytest.skip("the DLL predates the headless RtmTest_* probes -- rebuild "
                     "the native side (native/build.ps1)")

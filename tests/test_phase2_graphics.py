@@ -13,8 +13,8 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import pytest
-pytest.importorskip("tools.rtm_verify", reason="dev-only test: needs the sibling tools/ checkout")
-from tools.rtm_verify import window_available, verify
+pytest.importorskip("tools.verify.rtm_verify", reason="dev-only test: needs the sibling tools/ checkout")
+from tools.verify.rtm_verify import window_available, verify
 
 if not window_available():                              # pragma: no cover
     pytest.skip("Vulkan window unavailable", allow_module_level=True)

@@ -43,7 +43,13 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-DLL_PATH = os.path.join(REPO, "real_time_manim", "vulkan_core.dll")
+# The native library carries the platform's own name; hard-coding the DLL
+# made every one of these tests skip itself off Windows ("cannot be loaded:
+# invalid ELF header", or "not built" when only the .so exists).
+DLL_NAME = ("vulkan_core.dll" if sys.platform.startswith("win")
+            else "vulkan_core.dylib" if sys.platform == "darwin"
+            else "vulkan_core.so")
+DLL_PATH = os.path.join(REPO, "real_time_manim", DLL_NAME)
 MAX_VERTICES = 4194304            # native/draw_common.h
 
 SURFACE = (1920, 1080)
@@ -51,14 +57,14 @@ SURFACE = (1920, 1080)
 
 def _load():
     if not os.path.exists(DLL_PATH):
-        pytest.skip("vulkan_core.dll not built")
+        pytest.skip("%s not built" % DLL_NAME)
     try:
         # Named `dll` on purpose: tools/check_bindings.py only recognises a
         # binding written as `<...>dll.<Symbol>.argtypes = [...]`, and this
         # module loads its own handle instead of going through MLWindow.
         dll = ctypes.CDLL(DLL_PATH)
     except OSError as exc:          # pragma: no cover - non-Windows CI
-        pytest.skip("vulkan_core.dll cannot be loaded: %s" % exc)
+        pytest.skip("%s cannot be loaded: %s" % (DLL_NAME, exc))
     # This module loads its OWN handle, so every function it touches needs its
     # signature here: ctypes assumes `int` for a function with no `argtypes`
     # (truncating pointer arguments on Win64) and a signed `int` for the return.
