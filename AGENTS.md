@@ -12,7 +12,7 @@
 - Package name: `real-time-manim` (hyphens). Import name: `real_time_manim` (underscores).
 - It **bundles ManimCE 0.21.0** and re-exports the whole namespace — one import gives the renderer *and* every shape/animation/colour.
 - **There is no `manim` CLI.** It is a Python library: `MLWindow`, `fast_record_scene` / `record_scene`, `FrameServer`, `FramePreview`, `Timeline`.
-- Key capabilities: live 1920×1080@60 window, 1.9–2.8× faster MP4 recording on mixed scenes (per-scene ratios are machine-specific; GPU-bound rows gain more, text-only rows can lose), O(1) frame seeking, `MathTex` routed to an in-process Typst backend (no LaTeX install needed).
+- Key capabilities: live window (1920×1080@60 by default, other even sizes and rates configurable), 1.9–2.8× faster MP4 recording on mixed scenes (per-scene ratios are machine-specific; GPU-bound rows gain more, text-only rows can lose), O(1) frame seeking, `MathTex` routed to an in-process Typst backend (no LaTeX install needed).
 - Version: read `pyproject.toml` (`project.version`); at runtime use `import real_time_manim; real_time_manim.__version__` (note: a repo-tree run can print the version of the last pip-installed copy — check `git log -1` when it matters).
 - Python >= 3.11. Windows 10+ and Linux (X11 through XCB; an XWayland desktop works) run out of the box once the native library is built or installed; macOS needs MoltenVK at runtime. Recording requires `ffmpeg` on `PATH`.
 - A machine with no display (server, container, bare SSH) cannot open a window: `RuntimeError: no X11 display ...`. Use Xvfb for headless frame export.
@@ -52,7 +52,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)            # size is forced to 1920x1080, prints a notice
+        win = MLWindow(960, 540)            # 1920x1080@60 is the default; w, h, fps= choose another
         win.scene = self                    # REQUIRED
         win.play(Text("hi", color=YELLOW).to_edge(UP), run_time=0.5)
         win.play(Create(Square(color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
@@ -81,7 +81,7 @@ Grammar: `MLWindow(...) ; win.scene = self ; (add | play)* ; win.close()`.
 2. One `play` = one parallel timeline; sequence with `Succession` / `LaggedStart`.
 3. A bare `Mobject` cannot be played — wrap in `Create` / `FadeIn` / `Write` or `self.add(...)`.
 4. Updaters only advance during a `play`; `Wait` is a play.
-5. Output is always 1920×1080 @ 60 fps; do not fight it.
+5. Output defaults to 1920×1080 @ 60 fps. Another even side 320–7680 px (area ≤ 33.2 Mpx) and any integer 1–240 fps are honoured through `real_time_manim/output_format.py`; untested pairs print one warning, absurd values raise `OutputFormatError` naming the rule. At other aspects `config.frame_width` follows the pixel aspect, so `to_edge`/`to_corner` land where CE puts them. The 1080p60 baselines (`tests/output_baselines.py`) must stay byte-identical.
 6. The module is `real_time_manim` (underscores) — fix hyphenated imports on sight.
 7. After recording, verify: the returned `files` list must exist; grep the log for `[FastRecord] Saved:`.
 
