@@ -1,5 +1,7 @@
 > [English](09-Performance) · [简体中文](ZH-09-Performance) · [繁體中文](TW-09-Performance) · **日本語** · [한국어](KO-09-Performance) · [हिन्दी](HI-09-Performance) · [Español](ES-09-Performance) · [Português](PT-09-Performance) · [Français](FR-09-Performance) · [Deutsch](DE-09-Performance) · [Русский](RU-09-Performance)
 
+> このページの性能表は旧版（2 列）のままです。現在のメイン表は 4 列（RTM 既定 / CE 既定 / RTM 最適 / CE 最適）です。英語版 [English](09-Performance) とソースツリーが正です。
+
 # 09 シーンタイプ別の性能
 
 RTM の加速は一律の倍数ではありません。9,800 面の曲面と 10 行のテキストではスタックの違う部分を圧迫し、ManimCE との差はどちらが支配するかで決まります。このページは同一マシンで、シーンタイプごとに代表的な負荷 を 1 つずつ測定します。

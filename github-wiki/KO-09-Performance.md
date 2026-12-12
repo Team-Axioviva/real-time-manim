@@ -1,5 +1,7 @@
 > [English](09-Performance) · [简体中文](ZH-09-Performance) · [繁體中文](TW-09-Performance) · [日本語](JA-09-Performance) · **한국어** · [हिन्दी](HI-09-Performance) · [Español](ES-09-Performance) · [Português](PT-09-Performance) · [Français](FR-09-Performance) · [Deutsch](DE-09-Performance) · [Русский](RU-09-Performance)
 
+> 이 문서의 성능 표는 이전 2열 버전입니다. 현재 기본 표는 4열(RTM 기본 / CE 기본 / RTM 최적 / CE 최적)이며, 영어판 [English](09-Performance)과 소스 트리가 기준입니다.
+
 # 09 씬 유형별 성능
 
 RTM의 가속은 일률적인 배수가 아닙니다. 곡면 9,800개와 텍스트 10줄은 스택의 완전히 다른 부분을 압박하고, ManimCE와의 격차는 어느 구간이 지배하느냐에 달려 있습니다. 이 장은 같은 기계에서 씬 유형별로 대표 워크로드 하나씩을 측정합니다.

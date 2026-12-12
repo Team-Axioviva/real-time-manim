@@ -1,5 +1,7 @@
 > [English](09-Performance) · [简体中文](ZH-09-Performance) · [繁體中文](TW-09-Performance) · [日本語](JA-09-Performance) · [한국어](KO-09-Performance) · [हिन्दी](HI-09-Performance) · [Español](ES-09-Performance) · [Português](PT-09-Performance) · **Français** · [Deutsch](DE-09-Performance) · [Русский](RU-09-Performance)
 
+> Le tableau de performances de cette page est l'ancienne version à 2 colonnes. Le tableau principal actuel en a 4 (RTM par défaut / CE par défaut / RTM optimal / CE optimal) ; la version anglaise [English](09-Performance) et l'arbre source font foi.
+
 # 09 Performance par type de scène
 
 RTM n'est pas N× plus rapide de façon uniforme. Une scène de 9 800 faces de surface et une scène de 10 étiquettes n'écrasent pas les mêmes parties du stack, et l'écart face à ManimCE dépend de la partie qui domine. Cette page mesure une charge représentative par type de scène, sur la même machine.

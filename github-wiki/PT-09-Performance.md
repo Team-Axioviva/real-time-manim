@@ -1,5 +1,7 @@
 > [English](09-Performance) · [简体中文](ZH-09-Performance) · [繁體中文](TW-09-Performance) · [日本語](JA-09-Performance) · [한국어](KO-09-Performance) · [हिन्दी](HI-09-Performance) · [Español](ES-09-Performance) · **Português** · [Français](FR-09-Performance) · [Deutsch](DE-09-Performance) · [Русский](RU-09-Performance)
 
+> A tabela de desempenho desta página é a versão antiga de 2 colunas. A tabela principal atual tem 4 (RTM padrão / CE padrão / RTM ideal / CE ideal); valem a versão inglesa [English](09-Performance) e a árvore de código.
+
 # 09 Desempenho por tipo de cena
 
 O RTM não é N× mais rápido de forma uniforme. Uma cena de 9.800 faces de superfície e uma cena de 10 rótulos pressionam partes completamente diferentes da pilha, e a distância para o ManimCE depende de qual parte domina. Esta página mede uma carga representativa por tipo de cena na mesma máquina.

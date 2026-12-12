@@ -1,5 +1,7 @@
 > [English](09-Performance) · [简体中文](ZH-09-Performance) · **繁體中文** · [日本語](JA-09-Performance) · [한국어](KO-09-Performance) · [हिन्दी](HI-09-Performance) · [Español](ES-09-Performance) · [Português](PT-09-Performance) · [Français](FR-09-Performance) · [Deutsch](DE-09-Performance) · [Русский](RU-09-Performance)
 
+> 本頁的效能表仍是舊的兩列版本。目前主表為四列（RTM 預設／CE 預設／RTM 最佳／CE 最佳）；以 [English](09-Performance) 與原始碼樹為準。
+
 # 09 場景類型性能基準
 
 RTM 的加速不是固定倍數。9,800 個曲面片和 10 行文字壓的是完全不同的鏈路，和 ManimCE 的差距取決於哪一段是瓶頸。這一頁在同一台機器上，為每種場景類型測一個代表性負載。

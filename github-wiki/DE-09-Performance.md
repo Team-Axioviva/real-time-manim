@@ -1,5 +1,7 @@
 > [English](09-Performance) · [简体中文](ZH-09-Performance) · [繁體中文](TW-09-Performance) · [日本語](JA-09-Performance) · [한국어](KO-09-Performance) · [हिन्दी](HI-09-Performance) · [Español](ES-09-Performance) · [Português](PT-09-Performance) · [Français](FR-09-Performance) · **Deutsch** · [Русский](RU-09-Performance)
 
+> Die Leistungstabelle dieser Seite ist die alte Fassung mit 2 Spalten. Die aktuelle Haupttabelle hat 4 (RTM Standard / CE Standard / RTM optimal / CE optimal); maßgeblich sind die englische Fassung [English](09-Performance) und der Quellbaum.
+
 # 09 Performance nach Szenentyp
 
 RTM ist nicht pauschal N× schneller. Eine Szene aus 9.800 Oberflächenflächen und eine aus 10 Labels belasten ganz verschiedene Teile des Stacks, und der Abstand zu ManimCE hängt davon ab, welcher Teil dominiert. Diese Seite misst je Szenentyp einen repräsentativen Workload auf derselben Maschine.
