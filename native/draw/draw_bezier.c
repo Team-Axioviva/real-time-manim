@@ -2,6 +2,8 @@
 #include "../rtm_export.h"
 #include "../shared_types.h"
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #define MAX_BEZIER_PATHS 8192
 #define MAX_BEZIER_SEGMENTS 1024
@@ -29,8 +31,8 @@
    glyph-per-path Text scene makes ~870 AddBezierPath calls per frame, so the
    tail of every long text block was silently dropped (measured:
    ConfigFileRoundtrip drew only its top ~12 of 19 lines, lit 10236 vs CE
-   20135, d(last) -3.05). */
-#define MAX_BEZIER_SEG_POOL 393216
+   20135, d(last) -3.05).  The live cap is g_rtm_budgets.bezier_seg_pool
+   (rtm_budget.h); RTM_BEZIER_SEG_POOL_FLOOR is the static 1080p floor. */
 
 typedef struct {
     float px[4];
@@ -56,10 +58,37 @@ typedef struct {
 } BezierPathObj;
 
 static BezierPathObj bezier_paths[MAX_BEZIER_PATHS];
-static CubicSeg g_seg_pool[MAX_BEZIER_SEG_POOL];
+/* Static floor for 1080p/headless; a larger surface swaps in a heap block (see
+   RtmResizeBezierPool). */
+static CubicSeg g_seg_pool_floor[RTM_BEZIER_SEG_POOL_FLOOR];
+static CubicSeg *g_seg_pool = g_seg_pool_floor;
+static int g_seg_pool_capacity = RTM_BEZIER_SEG_POOL_FLOOR;
 static int bezier_path_count = 0;
 static int g_seg_pool_used = 0;
 static float g_fill_pts[MAX_BEZIER_SEGMENTS * BEZIER_SAMPLE_MAX + 1][2];
+
+void RtmResizeBezierPool(void) {
+    uint32_t want = g_rtm_budgets.bezier_seg_pool;
+    if (want <= (uint32_t)g_seg_pool_capacity) return;
+    CubicSeg *fresh = (CubicSeg *)malloc((size_t)want * sizeof(CubicSeg));
+    if (fresh == NULL) {
+        g_rtm_budgets.bezier_seg_pool = (uint32_t)g_seg_pool_capacity;
+        fprintf(stderr, "[RTM budgets] bezier pool: cannot allocate %u segments; "
+                        "keeping %d\n", want, g_seg_pool_capacity);
+        return;
+    }
+    if (g_seg_pool != g_seg_pool_floor) free(g_seg_pool);
+    g_seg_pool = fresh;
+    g_seg_pool_capacity = (int)want;
+}
+
+void RtmReleaseBezierPool(void) {
+    if (g_seg_pool != g_seg_pool_floor) free(g_seg_pool);
+    g_seg_pool = g_seg_pool_floor;
+    g_seg_pool_capacity = RTM_BEZIER_SEG_POOL_FLOOR;
+    bezier_path_count = 0;
+    g_seg_pool_used = 0;
+}
 
 #define BP_SEG(bp, i) (g_seg_pool[(bp)->seg_start + (i)])
 
@@ -76,7 +105,7 @@ RTM_EXPORT void AddBezierPath(
 
     int num_segs = num_points / 4;
     if (num_segs > MAX_BEZIER_SEGMENTS) num_segs = MAX_BEZIER_SEGMENTS;
-    if (g_seg_pool_used + num_segs > MAX_BEZIER_SEG_POOL) return;
+    if (g_seg_pool_used + num_segs > (int)g_rtm_budgets.bezier_seg_pool) return;
 
     int cmd_index = bezier_path_count;
     BezierPathObj *bp = &bezier_paths[cmd_index];
@@ -333,7 +362,7 @@ static void tessellate_stroke(BezierPathObj *bp) {
                 }
                 float cnx = (-ty / tlen) * half_w * wind;
                 float cny = (tx / tlen) * half_w * wind;
-                if (g_vertex_count + 3 > MAX_VERTICES) return;
+                if (g_vertex_count + 3 > g_rtm_budgets.max_vertices) return;
                 PushVertex(prev_x, prev_y, nr, ng, nb, bp->alpha);
                 PushVertex(prev_x - prev_nx, prev_y - prev_ny, nr, ng, nb, bp->alpha);
                 PushVertex(px - cnx, py - cny, nr, ng, nb, bp->alpha);
@@ -347,7 +376,7 @@ static void tessellate_stroke(BezierPathObj *bp) {
             float ny = (tx / tlen) * half_w * wind;
 
             if (has_prev) {
-                if (g_vertex_count + 6 > MAX_VERTICES) return;
+                if (g_vertex_count + 6 > g_rtm_budgets.max_vertices) return;
                 PushVertex(prev_x, prev_y, nr, ng, nb, bp->alpha);
                 PushVertex(prev_x - prev_nx, prev_y - prev_ny, nr, ng, nb, bp->alpha);
                 PushVertex(px, py, nr, ng, nb, bp->alpha);
@@ -375,7 +404,7 @@ static int g_pt_sub[ MAX_BEZIER_SEGMENTS * BEZIER_SAMPLE_MAX + 1 ];
    a glyph and catastrophic for a screen-filling path: FocusOn's starting
    `Dot(radius = frame_x_radius + frame_y_radius)` (11.11 units, larger than
    the frame) covers the whole 1920x1080 stage, i.e. 2 073 600 px = 12.4 M
-   vertices against MAX_VERTICES = 4.19 M.  `tessellate_fill` therefore hit
+   vertices against g_rtm_budgets.max_vertices = 4.19 M (the 1080p floor).  `tessellate_fill` therefore hit
    the cap part-way down the frame and `return`ed, so the rows below the cut
    never got their span.
 
@@ -398,7 +427,7 @@ static int g_pt_sub[ MAX_BEZIER_SEGMENTS * BEZIER_SAMPLE_MAX + 1 ];
 static int push_fill_quad2(float x0, float x1, float y0, float y1,
                            float l_r, float l_g, float l_b,
                            float r_r, float r_g, float r_b, float a) {
-    if (g_vertex_count + 6 > MAX_VERTICES) return 0;
+    if (g_vertex_count + 6 > g_rtm_budgets.max_vertices) return 0;
     PushVertex(x0, y0, l_r, l_g, l_b, a);
     PushVertex(x1, y0, r_r, r_g, r_b, a);
     PushVertex(x1, y1, r_r, r_g, r_b, a);
@@ -774,4 +803,7 @@ RTM_EXPORT void RtmTest_ResetFrame(void) {
 RTM_EXPORT void RtmTest_SetSurfaceSize(unsigned int w, unsigned int h) {
     g_swapchain_ext.width = w;
     g_swapchain_ext.height = h;
+    /* Same derivation the swapchain path uses, so the headless probe tests the
+       budget a real window of this size would run with. */
+    RtmBudgetsApply((int)w, (int)h);
 }

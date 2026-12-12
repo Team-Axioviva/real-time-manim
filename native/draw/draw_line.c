@@ -2,10 +2,12 @@
 #include "../rtm_export.h"
 #include "../shared_types.h"
 #include "../draw_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 void BuildVerticesFromLines(const LineObj *lines, int count) {
     for (int i = 0; i < count; i++) {
-        if (g_vertex_count + 6 > MAX_VERTICES) break;
+        if (g_vertex_count + 6 > g_rtm_budgets.max_vertices) break;
 
         const LineObj *l = &lines[i];
         float nr = l->r / 255.0f, ng = l->g / 255.0f, nb = l->b / 255.0f;
@@ -46,8 +48,8 @@ void BuildVerticesFromLines(const LineObj *lines, int count) {
    512 -- and ThreeDSurfaceLab submits 1325 strips per frame (every surface
    cell strokes), so whichever mobject landed past #512 was silently dropped
    (measured: the depth-sorted ribbon flushed at #1319 and its yellow stroke
-   vanished, 0 px vs CE 1928). */
-#define MAX_STRIP_POOL_POINTS 2097152
+   vanished, 0 px vs CE 1928).  The live cap is g_rtm_budgets.strip_pool_points
+   (rtm_budget.h); RTM_STRIP_POOL_FLOOR is the static 1080p floor below. */
 
 typedef struct {
     int pt_start;                 /* offset into g_strip_pool */
@@ -60,10 +62,41 @@ typedef struct {
 } LineStripObj;
 
 static LineStripObj g_strips[MAX_LINE_STRIPS];
-static float g_strip_pool_xy[MAX_STRIP_POOL_POINTS * 2];
-static float g_strip_pool_a[MAX_STRIP_POOL_POINTS];
+/* One heap-or-static block: [xy pairs | alphas].  A 1080p run keeps the static
+   floor (no allocation); RtmResizeStripPool swaps in a scaled heap block only
+   when RtmBudgetsApply derived a larger cap for a bigger surface. */
+static float g_strip_pool_floor[RTM_STRIP_POOL_FLOOR * 3];
+static float *g_strip_pool_xy = g_strip_pool_floor;
+static float *g_strip_pool_a = g_strip_pool_floor + RTM_STRIP_POOL_FLOOR * 2;
+static int g_strip_pool_capacity = RTM_STRIP_POOL_FLOOR;
 static int g_strip_count = 0;
 static int g_strip_pool_used = 0;
+
+void RtmResizeStripPool(void) {
+    uint32_t want = g_rtm_budgets.strip_pool_points;
+    if (want <= (uint32_t)g_strip_pool_capacity) return;
+    float *blk = (float *)malloc((size_t)want * 3 * sizeof(float));
+    if (blk == NULL) {
+        /* Out of memory: pin the budget to what exists (never write past it). */
+        g_rtm_budgets.strip_pool_points = (uint32_t)g_strip_pool_capacity;
+        fprintf(stderr, "[RTM budgets] strip pool: cannot allocate %u points; "
+                        "keeping %d\n", want, g_strip_pool_capacity);
+        return;
+    }
+    if (g_strip_pool_xy != g_strip_pool_floor) free(g_strip_pool_xy);
+    g_strip_pool_xy = blk;
+    g_strip_pool_a = blk + (size_t)want * 2;
+    g_strip_pool_capacity = (int)want;
+}
+
+void RtmReleaseStripPool(void) {
+    if (g_strip_pool_xy != g_strip_pool_floor) free(g_strip_pool_xy);
+    g_strip_pool_xy = g_strip_pool_floor;
+    g_strip_pool_a = g_strip_pool_floor + RTM_STRIP_POOL_FLOOR * 2;
+    g_strip_pool_capacity = RTM_STRIP_POOL_FLOOR;
+    g_strip_count = 0;
+    g_strip_pool_used = 0;
+}
 
 void AddLineStripImpl(
     const float *points, const float *alphas, int num_points,
@@ -82,7 +115,7 @@ void AddLineStripImpl(
     int src = 0;
     while (remaining >= 2 && g_strip_count < MAX_LINE_STRIPS) {
         int take = remaining > MAX_STRIP_POINTS ? MAX_STRIP_POINTS : remaining;
-        if (g_strip_pool_used + take > MAX_STRIP_POOL_POINTS) return;
+        if (g_strip_pool_used + take > (int)g_rtm_budgets.strip_pool_points) return;
 
         int cmd_index = g_strip_count;
         LineStripObj *s = &g_strips[cmd_index];
@@ -275,7 +308,7 @@ void BuildVerticesFromLineStripAt(int si) {
     }
 
     for (int i = 0; i < n - 1; i++) {
-        if (g_vertex_count + 6 > MAX_VERTICES) break;
+        if (g_vertex_count + 6 > g_rtm_budgets.max_vertices) break;
 
         float x0 = g_strip_pool_xy[(base + i) * 2];
         float y0 = g_strip_pool_xy[(base + i) * 2 + 1];

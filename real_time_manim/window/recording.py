@@ -922,9 +922,11 @@ class RecordingMixin:
         Reading a frame right after drawing it blocks the CPU on the GPU fence
         (measured ~2 ms of an ~8 ms 1080p frame).  Doing the *next* frame's work
         first -- evaluate, upload, submit -- leaves the GPU that long to finish,
-        so by the time the slot is read the wait is over.  The staging buffer
-        carries two slots precisely so the newer frame's copy cannot land on
-        pixels nobody has read yet (native/platform.c: SS_SLOTS).
+        so by the time the slot is read the wait is over.  The staging ring
+        carries at least two slots (the depth is derived from the surface size
+        at init: 8 at 1080p, 2..8 at higher sizes -- see
+        native/readback_common.c) precisely so the newer frame's copy cannot
+        land on pixels nobody has read yet.
         """
         prev = self._fast_slot_pending
         wrote = None
