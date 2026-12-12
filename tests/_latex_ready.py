@@ -20,15 +20,24 @@ def _probe():
     if shutil.which("dvisvgm") is None:
         return False, ("dvisvgm is not installed -- manim turns the .dvi into "
                        ".svg with it, so `latex` alone cannot render a formula")
-    try:
-        found = subprocess.run(["kpsewhich", "standalone.cls"],
-                               capture_output=True, text=True, check=False)
-    except OSError:
-        return False, "kpsewhich is not installed"
-    if not found.stdout.strip():
-        return False, ("this TeX install has no `standalone.cls` (a minimal "
-                       "TeX Live does not); install texlive-latex-extra, or "
-                       "use the Typst path (`pip install real-time-manim[typst]`)")
+    # manim's template needs both: `standalone.cls` to wrap the formula and
+    # `preview.sty` for the dvisvgm round trip.  A TeX with the first but not
+    # the second compiles the .tex and then fails on the .dvi, which is the
+    # 49-failure mode this probe exists to stop.
+    missing = []
+    for cls in ("standalone.cls", "preview.sty"):
+        try:
+            found = subprocess.run(["kpsewhich", cls],
+                                   capture_output=True, text=True, check=False)
+        except OSError:
+            return False, "kpsewhich is not installed"
+        if not found.stdout.strip():
+            missing.append(cls)
+    if missing:
+        return False, ("this TeX install has no %s (a minimal TeX Live does "
+                       "not); install texlive-latex-extra, or use the Typst "
+                       "path (`pip install real-time-manim[typst]`)"
+                       % " / ".join(missing))
     return True, ""
 
 
