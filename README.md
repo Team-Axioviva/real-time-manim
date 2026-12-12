@@ -73,7 +73,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # size is forced to 1920x1080
+        win = MLWindow(960, 540)      # 1920x1080@60 is the default; w, h, fps= choose another
         win.scene = self              # required
         win.play(Create(Square(side_length=1.5, color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
         win.play(Wait(0.5))
@@ -101,7 +101,7 @@ the package ships no demo films inside `real_time_manim/`.
 
 ## Highlights
 
-- **Real-time window** — 1920×1080 @ 60 fps, no export step between code and picture.
+- **Real-time window** — 1920×1080 @ 60 fps by default, no export step between code and picture.
 - **Fast recording** — around **1.9–2.8×** faster than ManimCE Cairo on mixed scenes. Static
   roots are baked into one texture per play, and a `Wait` is encoded without redrawing the scene.
   The ratio is machine- and workload-specific: GPU-bound scenes (images, meshes) gain far more,
@@ -251,7 +251,13 @@ record_scene(MyScene, "live.mp4", device="discrete")    # by type
 
 ## Constraints
 
-- Output is **fixed at 1920×1080 @ 60 fps**; other values are corrected with a `[rtm] forcing ...` line.
+- Output **defaults to 1920×1080 @ 60 fps** and is configurable: `MLWindow(w, h, fps=...)`,
+  `fast_record_scene(..., width=, height=, fps=)`, `RTM_RESOLUTION=WxH`, `RTM_FPS=N`. Any even
+  side 320–7680 px (area ≤ 33.2 Mpx) and any integer 1–240 fps are honoured; the tested set is
+  in `RESOLUTION_PLAN.md`, anything legal but untested prints one warning, and an absurd value
+  raises `OutputFormatError` naming the rule (`real_time_manim/output_format.py`). At a
+  non-16:9 aspect `config.frame_width` follows the pixel aspect (`8 * w / h`), so layout lands
+  where ManimCE puts it.
 - **One window per process**; `win.scene = self` and `win.close()` are required (`atexit` is only a
   best-effort fallback and cannot report encoder errors).
 - There is no `manim` CLI — RTM is a library: `MLWindow`, the recorders, `FrameServer`,

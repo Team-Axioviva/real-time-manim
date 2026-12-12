@@ -66,7 +66,7 @@ Ask these together, before code. If the person says “whatever”, take the def
 
 | question | default if unanswered |
 | --- | --- |
-| Length and platform? | 20–40 s, 16:9, 1920×1080 (RTM has no other size) |
+| Length and platform? | 20–40 s, 16:9, 1920×1080@60 (the tested default; another even size / integer rate is honoured but untested) |
 | Language of on-screen text? | the language they wrote to you in |
 | Captions only, or also narration/music? | captions only (RTM has no TTS; audio must be supplied) |
 | The one thing it must explain? | the sentence from their prompt, restated |

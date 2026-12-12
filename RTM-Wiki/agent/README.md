@@ -15,7 +15,7 @@ from real_time_manim.vulkan_bind import MLWindow
 
 class MyScene(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # size is forced to 1920x1080 and prints a notice
+        win = MLWindow(960, 540)      # 1920x1080@60 is the default; w, h and fps= choose another format
         win.scene = self              # required: bind the manim Scene to the window
         win.play(Text("hi", color=YELLOW).to_edge(UP), run_time=0.5)
         win.play(Create(Square(color=BLUE)), run_time=1.0)
@@ -39,8 +39,8 @@ fast_record_scene(MyScene, "out.mp4")
 
 | Constraint | Value | Notes |
 | --- | --- | --- |
-| Output resolution | **fixed 1920×1080** | Any other size is corrected and prints `[rtm] forcing 1920x1080: ...` (`MLWindow.SUPPORTED_WIDTH/HEIGHT`) |
-| Frame rate | **fixed 60 fps** | `SUPPORTED_FPS = 60` |
+| Output resolution | **1920×1080 by default** | `MLWindow(w, h)` honours any even side 320–7680 px, area ≤ 33.2 Mpx (`output_format.py`); the manim frame becomes `8 * w / h`, so layout follows CE's aspect rule |
+| Frame rate | **60 fps by default** | `MLWindow(w, h, fps=)` / `fast_record_scene(..., fps=)` take an integer 1–240; live pacing and the frame grid both follow it |
 | Window | each Scene creates its own `MLWindow` | No global window; `win.scene = self` is a required binding |
 | Teardown | must call `win.close()` | Without it nothing is flushed and the run may not exit |
 | `import manim` | works, but **do not import it first** | If the process imports `manim` first, RTM uses that external copy and may warn (`RuntimeWarning`); import `real_time_manim` first to keep class identity |
