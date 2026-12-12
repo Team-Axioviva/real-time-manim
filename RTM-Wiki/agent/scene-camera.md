@@ -16,7 +16,7 @@
 | `interactive_embed`/`embed`/`set_key_function` | OpenGL interactive debug | unavailable (RTM Vulkan window, no embed link). |
 | Camera pixel API (`capture_mobjects`, `capture_mobject`, `get_image`, `set_background_from_func`, `background_image`, pixel keys) | Cairo pixel pipeline | not wired; RTM renders vectors straight to window/encoder. |
 | Custom camera | renders via renderer | a camera overriding `capture_mobjects`/`get_frame` (not MovingCamera/ThreeDCamera/…) falls back to **per-frame full-screen rasterisation** (`core.py::_rasterise_custom_camera`) — correct but slow. |
-| Output | configurable quality/fps/format | fixed 1920×1080@60 (`MLWindow.SUPPORTED_WIDTH/HEIGHT`, `SUPPORTED_FPS`); anything else forced + prints `[rtm] forcing …`. |
+| Output | configurable quality/fps/format | 1920×1080@60 by default; `MLWindow(w, h, fps=)` accepts any even 320–7680 px side (area ≤ 33.2 Mpx) and any integer 1–240 fps; untested pairs warn once, absurd values raise `OutputFormatError`. |
 | `config` | many wired keys | only `background_color` wired; `seed` indirect; `renderer` must NOT be set; `tex_dir`/`text_dir`/`assets_dir`/`tex_template(_file)` affect intermediates. |
 | Paint order | CE precedence | document order default; `z_index` participates when any root has one and `camera.use_z_index`; ThreeDCamera sorts by camera-space depth; `Camera(use_z_index=False)` disables z sort. |
 
@@ -989,10 +989,10 @@ Only `background_color` is wired. `seed` is indirect; `renderer` must NOT be set
 
 | key | type | default | RTM |
 | --- | --- | --- | --- |
-| `pixel_width` | `int` | `1920` | not wired; output fixed 1920 (from `MLWindow`). |
+| `pixel_width` | `int` | `1920` | not wired; the window's own size decides the output (`MLWindow(w, h)`). |
 | `pixel_height` | `int` | `1080` | not wired. |
-| `quality` | `str \| None` | `high_quality` | not wired; only 1920×1080@60. |
-| `frame_rate` | `float` | `60` | not wired; use `fast_record_scene(fps=...)`, only 60. |
+| `quality` | `str \| None` | `high_quality` | not wired; pass `width=`, `height=`, `fps=` to the recorder instead. |
+| `frame_rate` | `float` | `60` | not wired; use `fast_record_scene(fps=...)` (integer 1–240). |
 | `format` | `str \| None` | `mp4` | not wired; mp4 only (per-frame via `segment=(...)` BMP). |
 | `output_file` | `str` | `""` | not wired; use `fast_record_scene(out_path=...)`. |
 | `background_color` | `ManimColor` | `BLACK` | **wired** (see below). |
@@ -1080,8 +1080,8 @@ No `manim` command is shipped (`manim/cli/` and `__main__.py` removed; no consol
 
 | want | CLI flag | RTM |
 | --- | --- | --- |
-| resolution | `-r W,H` | `MLWindow(w, h)` (only 1920×1080) |
-| fps | `--fps F` | `fast_record_scene(fps=...)` (only 60) |
+| resolution | `-r W,H` | `MLWindow(w, h)` or `fast_record_scene(width=, height=)` |
+| fps | `--fps F` | `fast_record_scene(fps=...)` (integer 1–240) |
 | format | `--format` | mp4 only; per-frame `segment=(...)` BMP |
 | output name | `-o` | `out_path="my.mp4"` |
 | media dir | `--media_dir` | `out_path` is a direct file path |
@@ -1118,7 +1118,7 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 | --- | --- | --- | --- |
 | `scene` | Scene class / instance / no-arg callable | — (required) | class (runs `setup()`+`construct()`), instance, or any no-arg callable (RTM does **not** call `setup()` for a callable). |
 | `out_path` | `str \| None` | `None` → `~/Downloads/output.mp4` | output file path (not a dir template); subdirs auto-created; extra windows append `_partN`. |
-| `fps` | `int` | `60` | only 60; else prints `[rtm] forcing 60 fps` and still renders 60. |
+| `fps` | `int \| None` | `None` → 60 | output rate; integer 1–240, an untested rate warns once |
 | `hidden` | `bool` | `True` | `True` never shows a window (offline full speed); `False` shows while rendering. |
 | `count_only` | `bool` | `False` | probe: count frames, no capture/GPU/write. |
 | `segment` | `tuple \| None` | `None` | `(start_frame, end_frame)` → BMP dir (then `out_path` is a directory). |
@@ -1148,7 +1148,7 @@ def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
 | --- | --- | --- | --- |
 | `scene` | class / instance / no-arg callable | — (required) | same three forms. |
 | `out_path` | `str \| None` | `None` → `~/Downloads/output.mp4` | output `.mp4`. |
-| `fps` | `int` | `60` | capture rate (background thread); only 60. |
+| `fps` | `int` | `60` | capture rate (background thread); any integer 1–240 |
 | `overwrite` | `bool` | `True` | as `fast_record_scene`. |
 | `cleanup` | `bool` | `True` | as `fast_record_scene`. |
 | `verbose` | `bool` | `True` | as `fast_record_scene`. |
@@ -1165,15 +1165,15 @@ def __init__(self, w=1920, h=1080, hidden=None):
 
 | arg | type | default | meaning |
 | --- | --- | --- | --- |
-| `w` | `int` | `1920` | framebuffer width; only 1920 (else `[rtm] forcing 1920x1080`). |
+| `w` | `int` | `1920` | framebuffer width; any even 320–7680 (`MLWindow(w, h, fps=)`) |
 | `h` | `int` | `1080` | framebuffer height; only 1080. |
 | `hidden` | `bool \| None` | `None` → class attr `_hidden_default` | `True` build hidden / `False` visible / `None` follow default. Usually set via `fast_record_scene(hidden=...)`. |
 
-- `notes`: forced spec — 1920×1080 (`MLWindow.SUPPORTED_WIDTH/HEIGHT`) and 60 fps (`SUPPORTED_FPS`). Bind with `win.scene = self`, drive with `win.play(...)`, finish with `win.close()` (required, or nothing is flushed and the run may not exit). `close()` itself does no record finish — `_AutoRecord` wraps it to call `_finish_fast_record()` / `stop_record()` first.
+- `notes`: default spec — 1920×1080 at 60 fps (`SUPPORTED_WIDTH/HEIGHT/FPS`); any even 320–7680 px side and any integer 1–240 fps are honoured, outside the tested set with one warning. Bind with `win.scene = self`, drive with `win.play(...)`, finish with `win.close()` (required, or nothing is flushed and the run may not exit). `close()` itself does no record finish — `_AutoRecord` wraps it to call `_finish_fast_record()` / `stop_record()` first.
 - `see`: ../zh_CN/01-场景与相机/配置/05-RTM的录制与窗口参数.md
 - `eg`:
   ```python
-  win = MLWindow(960, 540)   # -> prints [rtm] forcing 1920x1080
+  win = MLWindow(960, 540)   # 1920x1080@60 by default; w, h and fps= choose another
   win.scene = self
   win.play(Create(Square()))
   win.close()
@@ -1188,7 +1188,7 @@ def enable_fast_record(self, path, fps=60, segment=None, hidden=True, count_only
 | arg | type | default | meaning |
 | --- | --- | --- | --- |
 | `path` | `str` | — (required) | mp4 output path (pipe mode) or BMP frame dir (`segment` mode). |
-| `fps` | `int` | `60` | non-60 forced to `SUPPORTED_FPS` with a notice. |
+| `fps` | `int \| None` | `None` → 60 | output rate; integer 1–240, an untested rate warns once |
 | `segment` | `tuple \| None` | `None` | `(start, end)` → BMP dir mode. |
 | `hidden` | `bool` | `True` | hidden window (win32 `ShowWindow(SW_HIDE)`). |
 | `count_only` | `bool` | `False` | count frames only. |

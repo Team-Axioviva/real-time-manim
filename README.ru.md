@@ -74,7 +74,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # размер принудительно 1920x1080
+        win = MLWindow(960, 540)      # по умолчанию 1920x1080@60; w, h, fps= задают другой формат
         win.scene = self              # обязательно
         win.play(Create(Square(side_length=1.5, color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
         win.play(Wait(0.5))
@@ -196,8 +196,11 @@ FramePreview(MyScene).run()
 
 ## Ограничения
 
-- Вывод **фиксирован на 1920×1080 @ 60 fps**; другие значения исправляются строкой
-  `[rtm] forcing ...`.
+- Вывод **по умолчанию 1920×1080 @ 60 fps** и настраивается: `MLWindow(w, h, fps=...)`,
+  `fast_record_scene(..., width=, height=, fps=)`, `RTM_RESOLUTION=WxH`, `RTM_FPS=N`. Принимается любая
+  чётная сторона 320–7680 px (площадь ≤ 33,2 Mpx) и любое целое 1–240 fps; допустимая комбинация вне
+  матрицы печатает одно предупреждение, абсурдное значение вызывает `OutputFormatError`. Вне 16:9
+  `config.frame_width` следует за соотношением пикселей (`8 * w / h`).
 - **Одно окно на процесс**; `win.scene = self` и `win.close()` обязательны (`atexit` — лишь
   резервный вариант, он не может сообщить об ошибках кодировщика).
 - CLI `manim` нет — RTM это библиотека: `MLWindow`, рекордеры, `FrameServer`, `FramePreview`,

@@ -76,7 +76,7 @@ from real_time_manim.record import fast_record_scene
 
 class Hello(Scene):
     def construct(self):
-        win = MLWindow(960, 540)      # サイズは 1920x1080 に固定されます
+        win = MLWindow(960, 540)      # 既定は 1920x1080@60。w, h, fps= で別の形式を指定
         win.scene = self              # 必須
         win.play(Create(Square(side_length=1.5, color=BLUE).set_fill(BLUE, 0.6)), run_time=1.0)
         win.play(Wait(0.5))
@@ -96,7 +96,7 @@ fast_record_scene(Hello)              # -> ~/Downloads/output.mp4
 
 ## ハイライト
 
-- **リアルタイムウィンドウ** —— 1920×1080 @ 60 fps。コードと映像の間に書き出し工程がありません。
+- **リアルタイムウィンドウ** —— 既定は 1920×1080 @ 60 fps（設定可能）。コードと映像の間に書き出し工程がありません。
 - **高速録画** —— ManimCE Cairo より約 **1.9–2.8 倍**高速。play ごとの静的ルートは 1 枚の
   テクスチャにベイクされ、`Wait` はシーンを再描画せずにエンコードされます。
 - **フレーム並列** —— `jobs="auto"` が長いシーンをワーカーに分割します。`prepare()` /
@@ -199,7 +199,9 @@ FramePreview(MyScene).run()
 
 ## 制約
 
-- 出力は**1920×1080 @ 60 fps に固定**です。他の値は `[rtm] forcing ...` を出して補正されます。
+- 出力は**既定で 1920×1080 @ 60 fps**、設定可能: `MLWindow(w, h, fps=...)`、`fast_record_scene(..., width=, height=, fps=)`、
+  `RTM_RESOLUTION=WxH`、`RTM_FPS=N`。偶数辺 320–7680 px（面積 ≤ 33.2 Mpx）と整数 1–240 fps を受け付けます。
+  テスト行列外の合法な組み合わせは 1 行の警告、不合理な値は `OutputFormatError`。16:9 以外では `config.frame_width` が画素比（`8 * w / h`）に従います。
 - **1 プロセスにつき 1 ウィンドウ**。`win.scene = self` と `win.close()` が必須です
   （`atexit` はベストエフォートのフォールバックで、エンコーダーのエラーを報告できません）。
 - `manim` CLI はありません。RTM はライブラリです（`MLWindow`、レコーダー、`FrameServer`、

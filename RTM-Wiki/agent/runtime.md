@@ -72,7 +72,7 @@ fast_record_scene(Hello)                # -> ~/Downloads/output.mp4
 
 ```python
 class MLWindow(ShapeMixin, TextMixin, CoreMixin, PaintMixin, PlayMixin, RecordingMixin)
-def __init__(self, w=SUPPORTED_WIDTH, h=SUPPORTED_HEIGHT, hidden=None)   # SUPPORTED_WIDTH=1920, SUPPORTED_HEIGHT=1080
+def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None)   # defaults 1920x1080@60; see output_format.py
 ```
 
 - `ret`: one native Vulkan window (single output format: 1920×1080 @ 60 fps).
@@ -86,9 +86,9 @@ def __init__(self, w=SUPPORTED_WIDTH, h=SUPPORTED_HEIGHT, hidden=None)   # SUPPO
 | `device` | `int \| str \| None` | `None` → auto (discrete first) | GPU spec: index, `"discrete"`/`"integrated"`, or a name substring; also `RTM_VULKAN_DEVICE` |
 
 - `notes`:
-  - Class constants: `SUPPORTED_WIDTH = 1920`, `SUPPORTED_HEIGHT = 1080`, `SUPPORTED_FPS = 60`; class flags `_schedule_mode = False`, `_hidden_default = False`, registry `_registry = []`.
+  - Defaults: `SUPPORTED_WIDTH = 1920`, `SUPPORTED_HEIGHT = 1080`, `SUPPORTED_FPS = 60` -- the argument-free format, **not** a cap (validation lives in `output_format.py`); class flags `_schedule_mode = False`, `_hidden_default = False`, registry `_registry = []`.
   - **One window per process at a time** (native DLL limit; Python side serialises via `_registry`).
-  - Non-1920×1080 prints `[rtm] forcing 1920x1080: RTM supports high quality only (asked for {w}x{h})` and renders 1080p anyway — normal.
+  - Any even `W,H` in `320..7680` (area ≤ 33.2 Mpx) and any integer `fps` 1..240 are honoured. A legal pair outside `TESTED_SIZES`/`TESTED_FPS` prints one `[rtm] ... is outside the tested ...` line and still renders; an absurd value raises `OutputFormatError` naming the rule (odd side, below `MIN_SIDE` 320, above `MAX_SIDE` 7680, over `MAX_AREA`, non-integer / < 1 / > 240 fps). Nothing is rewritten.
   - `win.scene` attribute defaults `None`; must be set to the Scene before `play()` or `play()` raises.
   - There is **no** `MLWindow.add`; put mobjects on screen with `self.add(...)` (manim `Scene.add`) or an introducer animation (`FadeIn`, `Create`).
 - `errs`:
@@ -244,7 +244,7 @@ def stop_record(self)
 | name | type | default | meaning |
 | --- | --- | --- | --- |
 | `path` | `str` | `"output.mp4"` | destination mp4 |
-| `fps` | `int` | `60` (forced) | capture rate; non-60 prints `[rtm] forcing 60 fps: RTM supports high quality only (asked for {fps})` |
+| `fps` | `int \| None` | `None` → the window's rate (60) | capture rate; any integer 1–240, an untested rate warns once |
 
 - `notes`:
   - `start_record` prints `[Record] Recording to {path} at {fps} fps`; `stop_record` encodes with ffmpeg (`libx264`, `yuv420p`, `-crf 18 -preset fast`), prints `[Record] Captured {n} frames in {d}s ({fps} fps), encoding to {output} ...` then `[Record] Saved: {output}`, and removes the temp frame dir.
@@ -267,7 +267,7 @@ def _finish_fast_record(self)          # internal finish-up
 | name | type | default | meaning |
 | --- | --- | --- | --- |
 | `path` | `str` | — | mp4 path (pipe mode) or directory (BMP `segment` mode) |
-| `fps` | `int` | `60` (forced) | non-60 prints `[rtm] forcing 60 fps: RTM supports high quality only (asked for {fps})` |
+| `fps` | `int \| None` | `None` → the window's rate (60) | any integer 1–240, an untested rate warns once |
 | `segment` | `tuple \| None` | `None` | `(start_frame, end_frame)` → BMP directory instead of mp4 |
 | `hidden` | `bool` | `True` | hide the window during capture |
 | `count_only` | `bool` | `False` | only count frames; no capture / no GPU render |
@@ -383,7 +383,7 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True, count_only=F
 | --- | --- | --- | --- |
 | `scene` | `type \| Scene \| Callable[[], None]` | — | Scene subclass, instance, or no-arg callable |
 | `out_path` | `str \| None` | `None` → `~/Downloads/output.mp4` | mp4 (pipe mode) or directory (`segment` mode); multi-window scenes get `_partN` |
-| `fps` | `int` | `60` | output rate; only `60` (forced, prints `[rtm] forcing 60 fps`) |
+| `fps` | `int \| None` | `None` → 60 | output rate; any integer 1–240, an untested rate warns once. Drives the encoder **and** the per-play frame grid |
 | `hidden` | `bool` | `True` | window hidden, never shown (offline); `False` watches while recording |
 | `count_only` | `bool` | `False` | probe: count frames only, no capture/GPU render |
 | `segment` | `tuple \| None` | `None` | `(start_frame, end_frame)` → BMP directory instead of mp4 |
@@ -445,7 +445,7 @@ def record_scene(scene, out_path=None, *, fps=60, overwrite=True, cleanup=True, 
 | --- | --- | --- | --- |
 | `scene` | `type \| Scene \| Callable[[], None]` | — | Scene subclass, instance, or no-arg callable |
 | `out_path` | `str \| None` | `None` → `~/Downloads/output.mp4` | target mp4; multi-window appends `_partN` |
-| `fps` | `int` | `60` (forced) | background-thread capture rate; only `60` (prints `[rtm] forcing 60 fps`) |
+| `fps` | `int` | `60` | background-thread capture rate (legacy BMP path); any integer 1–240 |
 | `overwrite` | `bool` | `True` | `False` refuses to overwrite existing `out_path` |
 | `cleanup` | `bool` | `True` | remove this run's transient output dirs (videos/images/partials/sections/logs); `media/Tex` + `media/texts` caches survive |
 | `verbose` | `bool` | `True` | print per-window progress lines |
@@ -768,8 +768,8 @@ def clear_media(media_dir=None, *, verbose=True) -> bool
 
 | Constraint | Value | Notes |
 | --- | --- | --- |
-| Output resolution | **fixed 1920×1080** | other sizes forced; prints `[rtm] forcing 1920x1080: ...` (`SUPPORTED_WIDTH`/`SUPPORTED_HEIGHT`) |
-| Frame rate | **fixed 60 fps** | `SUPPORTED_FPS = 60`; other values print `[rtm] forcing 60 fps: ...` |
+| Output resolution | **1920×1080 default** | `MLWindow(w, h)` honours any even 320–7680 px side, area ≤ 33.2 Mpx (`output_format.py`); the manim frame becomes `8 * w / h` |
+| Frame rate | **60 fps default** | `MLWindow(w, h, fps=)` / `fast_record_scene(fps=)` take an integer 1–240; live pacing and the frame grid follow it |
 | Window | each Scene creates its own `MLWindow` | no global window; `win.scene = self` is a required binding |
 | Teardown | must call `win.close()` | without it nothing is flushed and the run may not exit |
 | One window per process | native DLL limit | Python side serialises via `_registry` |
