@@ -1,5 +1,7 @@
 # RTM-Wiki (deutsches Handbuch)
 
+> **Diese Übersetzung ist eine Revision zurück.** Für alles Neue (das Ausgabeformat: standardmäßig 1920×1080@60, konfigurierbar bis 320–7680 px / 1–240 fps) gelten die englische Fassung [en_US](../en_US/README.md) und der Quellbaum.
+
 Ein Snapshot des deutschen Handbuchs für Real-Time-Manim (RTM): **123 Seiten**, 9 Kapitel, **351** Beispielclips.
 
 Jede API erhält ihren eigenen Abschnitt, jeweils mit einem Beispielvideo; die Parametertabellen legen dar, „was übergeben werden darf / was man vermeiden sollte / warum es keine Wirkung hat“.

@@ -3,7 +3,16 @@
 > Reference for AI agents / bots. **Not optimized for human reading**: dense, structured, greppable.
 > Human-facing version: [`../zh_CN/`](../zh_CN/README.md) (Chinese). This folder is its compressed reformat.
 > Source of truth: the `real_time_manim/` source tree + `../zh_CN/`. On conflict, the source wins.
+> **This folder is English only, on purpose.** It is written to be read by an agent, not
+> translated for a reader: the other `RTM-Wiki/<lang>/` trees are translations of the *human*
+> manual and may lag a revision. Do not go looking for a localized copy of these pages.
 > **This wiki could have errors.** If you found one, please PR a fix to [`real-time-manim`](https://github.com/Team-Axioviva/real-time-manim).
+
+> **No repository clone?** The wheel carries this folder at `real_time_manim/_agent/`:
+> `import real_time_manim; real_time_manim.agent_docs()` returns the path,
+> `real_time_manim.llms()` the index as text, and `python -m real_time_manim`
+> prints it (`--full` for every page concatenated, `--path` for the folder).
+> Nothing below requires network access once the package is installed.
 
 > **Making a video a person will watch? Follow [`runbook.md`](runbook.md) top to bottom.** It is the tested pipeline: fifteen-minute preflight with a storyboard table, a complete copy-paste scaffold, a beat sheet with exact timings, HUD zones and sizes, the stills QA thresholds, recording/verification commands, and a symptom→fix table. The five-line scene below is the *smallest runnable scene*, not a film.
 
@@ -35,6 +44,32 @@ fast_record_scene(MyScene, "out.mp4")
 - **No `manim` CLI**. pip library + Python API only.
 - Python `>=3.11`. Windows 10/11 out of the box; macOS needs a native lib build first (see `runtime.md`).
 
+## 1b. What is different from ManimCE (the part that bites)
+
+Read this before writing your first line: every item is a place where a ManimCE habit produces a
+wrong or silent result.
+
+| ManimCE habit | What RTM does instead | Consequence if ignored |
+| --- | --- | --- |
+| `manim scene.py Scene` CLI | **no CLI**: a `Scene` subclass + `MLWindow` + a recorder call | nothing renders |
+| `self.play(...)` | `win.play(...)` drives the frame loop; `self.play` is only wired inside scenes that call it themselves (`self.play = win.play`) | the animation is scheduled and never drawn |
+| `self.add(X)` then `self.play(X.animate...)` | adding is fine, but a *bare* `Mobject` cannot be the argument of `play` | `play()` warns and drops it; wrap in `Create`/`FadeIn`/`Write` |
+| `Scene.render()` writes the file | RTM never calls `render()`: it runs `setup()` → `construct()` → `tear_down()` and the **recorder** owns the encoder | a missing `win.close()` leaves an empty/absent file |
+| one `play` = a queue of animations | **one `play` = one parallel timeline**; sequence with `Succession` / `LaggedStart` | later animations start at the same instant |
+| output size from `config` | `MLWindow(w, h, fps=...)` owns it; the **scene's own** size wins unless the recorder is told (`fast_record_scene(width=, height=, fps=)`) | a `--size`-style request that the scene overrides looks ignored |
+| 16:9 always | any even 320–7680 px side; `config.frame_width = 8 * w / h` | `to_edge`/`to_corner` land where CE puts them **only** if this rule is kept |
+| `MathTex` compiles with LaTeX | `MathTex`/`Typst` route to the **in-process Typst** backend (no LaTeX install); `Tex` still needs LaTeX | a missing `typst` turns formulas into an error, not a fallback |
+| visible recording = the output | a visible window is sized by the **window manager**; the recorder scales the real drawable back to the requested size | a size the screen cannot hold needs `hidden=True` (and a visible 4K window cannot exist on a 1080p screen) |
+| more `jobs` = faster | `jobs="auto"` only splits at ≥ `_AUTO_MIN_FRAMES` (480 frames ≈ 8 s); below that the probe/startup makes it **slower** | 4 s clips lose 10–60 % with `jobs` |
+| default 1080p budget is fine | native per-frame budgets scale with the surface (`rtm_budget.h`); the 1080p constants are the floor | shipping a dense Surface above 1080p is safe, but 1080p output is the only byte-checked baseline |
+
+Two more RTM-specific behaviours worth knowing:
+
+* **Static layer**: a hidden fast record bakes the play's unchanging roots into one texture per play
+  (`#85`). `RTM_NO_STATIC_LAYER=1` opts out and reproduces an older build bit-for-bit.
+* **`import manim` first splits class identity**: always `import real_time_manim` first; it
+  re-exports the bundled ManimCE 0.21 namespace.
+
 ## 2. Hard constraints (read before writing code)
 
 | Constraint | Value | Notes |
@@ -45,6 +80,8 @@ fast_record_scene(MyScene, "out.mp4")
 | Teardown | must call `win.close()` | Without it nothing is flushed and the run may not exit |
 | `import manim` | works, but **do not import it first** | If the process imports `manim` first, RTM uses that external copy and may warn (`RuntimeWarning`); import `real_time_manim` first to keep class identity |
 | Runtime deps | see `pyproject.toml` | Needs a Vulkan GPU+driver; recording also needs `ffmpeg` on PATH |
+| Who owns the size | **the scene's `MLWindow(w, h, fps=)`** | `fast_record_scene`/`record_scene` only override it when the caller names `width=`/`height=`/`fps=` (or `RTM_RESOLUTION`/`RTM_FPS`). A recorder default never rewrites a scene's request |
+| Visible window ≠ the output | the WM sizes a visible window | the recorder scales the real drawable back to the requested size; use `hidden=True` for sizes the screen cannot hold |
 
 ## 2b. Caches (three layers, cleared differently)
 
@@ -78,8 +115,8 @@ fast_record_scene(MyScene, "out.mp4")
 
 | Use case | API | Traits |
 | --- | --- | --- |
-| Offline render (batch/CI/scripts) | `fast_record_scene(SceneCls, out, fps=60, hidden=True)` | Vulkan framebuffer readback → ffmpeg; fastest; no window |
-| Real-time render (interactive) | `record_scene(SceneCls, out, fps=60)` | Visible window + background capture thread |
+| Offline render (batch/CI/scripts) | `fast_record_scene(SceneCls, out, hidden=True)` | Vulkan framebuffer readback → ffmpeg; fastest; no window. `width=`/`height=`/`fps=` pin the format; omitted, the scene's own `MLWindow` decides |
+| Real-time render (interactive) | `record_scene(SceneCls, out)` | Visible window + background capture thread; same format rule |
 | Live preview | run `MLWindow(...)` directly | Watch the animation on screen |
 | Arbitrary-frame export | `FrameServer` | Per-frame PNGs |
 | Frame-scrub preview | `FramePreview` | Scrub the timeline |
@@ -100,6 +137,8 @@ fast_record_scene(MyScene, "out.mp4")
 
 | File | Covers | zh_CN source |
 | --- | --- | --- |
+| `debug.md` | **Looking at what you produced**: artifact per question (still / contact sheet / slider / `count_only` / `segment`), the slider as the default for motion, seek semantics, env-gated traces, parity metrics, the bisect loop, visual symptom catalogue | this repo's probes |
+| `setup.md` | **The machine before the scene**: install per platform, display/Xvfb, GPU pick, ffmpeg/encoders, fonts, math, env vars, caches, container recipe, setup symptom→fix | `00-新手入门/01-安装` |
 | `runtime.md` | Install, run, `MLWindow`, recording, arbitrary frames, Timeline | `00-新手入门/` |
 | `scene-camera.md` | Scene lifecycle, play/wait, add-to-screen, sections/audio, dedicated scenes, cameras, config | `01-场景与相机/` |
 | `mobject.md` | Construct/containers, placement, measure, transform, style, copy, updaters, animate syntax, ValueTracker | `02-Mobject通用/` |
@@ -140,9 +179,12 @@ Conventions: **write everything in English**; keep identifiers/code/error string
 ## 8. Suggested read order (bot)
 
 1. Read this README for the global picture and constraints.
+   **New machine or a traceback before the first frame?** Read `setup.md` first — display, GPU,
+   ffmpeg, fonts and the one-second probe that proves all four.
 2. **If the task is “make a video”, read `runbook.md` now and follow it in order.** It includes the scaffold and every threshold; the domain files are only needed when you replace the subject.
 3. Read the domain file for the task (see file map).
-4. For errors/edge behavior, read `gotchas.md`.
-5. For "how do I combine these", read `patterns.md`.
-6. Before recording a finished piece, read `filmcraft.md` (the reasons behind the runbook's numbers).
-7. For fuller prose / complete sample code, fall back to the matching `../zh_CN/` page (each entry gives a `see` path).
+4. When a frame is wrong, read `debug.md` (artifact per question, then the trace that names the layer).
+5. For errors/edge behavior, read `gotchas.md`.
+6. For "how do I combine these", read `patterns.md`.
+7. Before recording a finished piece, read `filmcraft.md` (the reasons behind the runbook's numbers).
+8. For fuller prose / complete sample code, fall back to the matching `../zh_CN/` page (each entry gives a `see` path).

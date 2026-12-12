@@ -1,5 +1,7 @@
 > [English](Home) · [简体中文](ZH-Home) · [繁體中文](TW-Home) · **日本語** · [한국어](KO-Home) · [हिन्दी](HI-Home) · [Español](ES-Home) · [Português](PT-Home) · [Français](FR-Home) · [Deutsch](DE-Home) · [Русский](RU-Home)
 
+> このページは翻訳です。英語版 [English](Home) とソースツリーが正です。
+
 # RTM の仕組み
 
 RTM（`real-time-manim`）は **ManimCE のための Vulkan 加速器によるリアルタイム描画バックエンド**であり、Manim のフォークではありません。ManimCE の `Mobject` / `Animation` データモデルをそのまま保ち、「シーンを画面へ描く」層だけを置き換えます。

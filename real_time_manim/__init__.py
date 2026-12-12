@@ -1,5 +1,15 @@
 """real-time-manim — a Vulkan-accelerated real-time backend for ManimCE.
 
+**Agent-facing reference:** ``real_time_manim.agent_docs()`` returns the
+directory that holds ``llms.txt``, ``llms-full.txt``, ``AGENTS.md`` and the
+condensed agent wiki (``README``, ``runtime``, ``scene-camera``, ``gotchas``,
+``patterns``, ``runbook``, ...); ``llms()`` returns the index as text and
+``llms(full=True)`` the whole wiki in one string.  ``python -m real_time_manim``
+prints the same thing from a shell.  Start with ``llms.txt`` and ``README.md``;
+in a source checkout the files are at the repository root and in
+``RTM-Wiki/agent/``.
+
+
 ``import real_time_manim`` gives you **everything**: RTM's own renderer plus the
 complete ManimCE namespace, so a scene never has to ``import manim``::
 
@@ -266,3 +276,57 @@ __all__ = sorted(
        "MeshBatch"}
     | set(_LAZY_EXPORTS)
 )
+
+
+def agent_docs():
+    """Path to the agent-facing docs, whether installed or in a source tree.
+
+    The wheel carries ``llms.txt``, ``llms-full.txt``, ``AGENTS.md`` and the
+    condensed agent wiki under ``real_time_manim/_agent/`` (see
+    ``setup.py::PlatformBuildPy``), so an agent that only has the installed
+    package -- no repository clone, no network -- can still find the reference.
+    In a source checkout the same files are at the repository root and in
+    ``RTM-Wiki/agent/``, and this returns the root.
+
+    Returns ``None`` if no copy exists (a broken install).
+
+    >>> from pathlib import Path
+    >>> (Path(agent_docs()) / "llms.txt").exists()
+    True
+    """
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent
+    root = here.parent
+    for candidate in (here / "_agent",          # installed wheel
+                      root,                     # source checkout
+                      root / "RTM-Wiki" / "agent"):   # wiki-only copy
+        if (candidate / "llms.txt").exists():
+            return str(candidate)
+    return None
+
+
+def llms(full=False):
+    """The agent-facing index as text, so one call is enough to read it.
+
+    ``llms()`` returns ``llms.txt`` (the index); ``llms(full=True)`` returns
+    ``llms-full.txt`` -- the whole agent wiki concatenated, for a tool that can
+    only fetch one file.  Both ship inside the package next to this module.
+
+    >>> print(llms().splitlines()[0])
+    # Real-Time Manim (RTM)
+    """
+    from pathlib import Path
+
+    name = "llms-full.txt" if full else "llms.txt"
+    here = Path(__file__).resolve().parent        # .../real_time_manim
+    root = here.parent                            # repo root, or site-packages
+    for base in (here / "_agent",                 # installed wheel
+                 root,                            # source checkout: repo root
+                 root / "RTM-Wiki" / "agent"):    # ... or the brief wiki copy
+        path = base / name
+        if path.exists():
+            return path.read_text(encoding="utf-8")
+    raise FileNotFoundError(
+        "%s is not installed with this package; `real_time_manim.agent_docs()` "
+        "names the directory that should hold it" % name)

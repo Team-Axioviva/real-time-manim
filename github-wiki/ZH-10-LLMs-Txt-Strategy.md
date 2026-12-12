@@ -1,5 +1,7 @@
 > [English](10-LLMs-Txt-Strategy) · **简体中文** · [繁體中文](TW-10-LLMs-Txt-Strategy) · [日本語](JA-10-LLMs-Txt-Strategy) · [한국어](KO-10-LLMs-Txt-Strategy) · [हिन्दी](HI-10-LLMs-Txt-Strategy) · [Español](ES-10-LLMs-Txt-Strategy) · [Português](PT-10-LLMs-Txt-Strategy) · [Français](FR-10-LLMs-Txt-Strategy) · [Deutsch](DE-10-LLMs-Txt-Strategy) · [Русский](RU-10-LLMs-Txt-Strategy)
 
+> 本页描述的是 `llms.txt` 的早期版本（37–48 行）。当前文件为 66 行，且新增了 `llms-full.txt` 与 `python -m real_time_manim` 入口；以 [English](10-LLMs-Txt-Strategy) 与源码树为准。
+
 # 10 llms.txt 的策略
 
 `llms.txt` 只有 37 行、3 KB。它面对的检验很简单：**只读这一个文件的 agent，写出来的代码应该和什么都没读的 agent 不一样。** 这一页逐行拆开它，让你看清它到底交出了哪些经验。

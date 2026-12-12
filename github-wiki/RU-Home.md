@@ -1,5 +1,7 @@
 > [English](Home) · [简体中文](ZH-Home) · [繁體中文](TW-Home) · [日本語](JA-Home) · [한국어](KO-Home) · [हिन्दी](HI-Home) · [Español](ES-Home) · [Português](PT-Home) · [Français](FR-Home) · [Deutsch](DE-Home) · **Русский**
 
+> Эта страница — перевод; верны английская версия [English](Home) и дерево исходников.
+
 # Как устроен RTM
 
 RTM (`real-time-manim`) — это **ускоренный Vulkan рендер-бэкенд реального времени для ManimCE**, а не форк Manim. Он сохраняет модель данных `Mobject` / `Animation` самого ManimCE и заменяет только тот слой, который выводит сцену на экран.

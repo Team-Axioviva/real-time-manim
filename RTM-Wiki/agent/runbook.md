@@ -76,14 +76,19 @@ Ask these together, before code. If the person says “whatever”, take the def
 | gate | artifact | cost here | what the person decides |
 | --- | --- | --- | --- |
 | **1. Look** | 5–8 stills, or one `contact_sheet` | one scene build (~10 s) + ~10 ms/frame | palette, composition, text, whether the shot list reads |
-| **2. Motion** | `FramePreview` (scrub window + progress bar) | scene build only | timing, easing, reveal order |
+| **2. Motion** | `FramePreview(controls="slider")` (scrub window + progress bar) | scene build only | timing, easing, reveal order |
 | **3. Film** | `fast_record_scene(..., jobs=4)` | ~2–3 s per second of film (38.8 s → 118 s) | receives the MP4 |
 
 Rules:
 
 - **A still costs seconds; a render costs minutes.** After any visual change, regenerate stills — do not re-render the MP4 to check a colour.
 - **Do not send an MP4 to answer a still question.** If the question is “does this frame look right”, send the frame.
-- **If the question is motion, use `FramePreview`, not a video.** The person can scrub to the exact beat; a 40 s MP4 makes them hunt for it.
+- **If the question is motion, use `FramePreview(controls="slider")`, not a video.** The person can scrub
+  to the exact beat; a 40 s MP4 makes them hunt for it. This is the default review artifact for motion,
+  not a fallback.
+- **When a frame is wrong, stop reviewing and start debugging.** `debug.md` has the artifact per
+  question, the env-gated trace that names the layer (`RTM_TEX_DEBUG`, `RTM_VIEWPORT_DEBUG`,
+  `RTM_ARROW_DEBUG`), and `count_only`/`segment` so a fix costs one beat, not the film.
 - **State the cost of the next step.** “Stills are ready; on your OK I record 38.8 s, about 2 minutes.”
 - **Review your own stills before sending them.** If you would not ship the frame, do not put it in front of the person.
 

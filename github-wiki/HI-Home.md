@@ -1,5 +1,7 @@
 > [English](Home) · [简体中文](ZH-Home) · [繁體中文](TW-Home) · [日本語](JA-Home) · [한국어](KO-Home) · **हिन्दी** · [Español](ES-Home) · [Português](PT-Home) · [Français](FR-Home) · [Deutsch](DE-Home) · [Русский](RU-Home)
 
+> यह पृष्ठ अनुवाद है; अंग्रेज़ी [English](Home) और सोर्स ट्री मान्य हैं।
+
 # RTM कैसे काम करता है
 
 RTM (`real-time-manim`) एक **Vulkan-त्वरित, रियल-टाइम रेंडरिंग बैकएंड है ManimCE के लिए** — Manim का fork नहीं। यह ManimCE का अपना `Mobject` / `Animation` डेटा मॉडल रखता है और सिर्फ़ वह परत बदलता है जो दृश्य को स्क्रीन पर लाती है।

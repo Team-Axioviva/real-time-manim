@@ -1,5 +1,7 @@
 > [English](Home) · [简体中文](ZH-Home) · [繁體中文](TW-Home) · [日本語](JA-Home) · [한국어](KO-Home) · [हिन्दी](HI-Home) · [Español](ES-Home) · [Português](PT-Home) · [Français](FR-Home) · **Deutsch** · [Русский](RU-Home)
 
+> Diese Seite ist eine Übersetzung; maßgeblich sind die englische Fassung [English](Home) und der Quellbaum.
+
 # Wie RTM funktioniert
 
 RTM (`real-time-manim`) ist ein **Vulkan-beschleunigtes Echtzeit-Rendering-Backend für ManimCE**, kein Manim-Fork. Es behält ManimCEs eigenes `Mobject` / `Animation`-Datenmodell und ersetzt nur die Schicht, die eine Szene auf den Bildschirm bringt.

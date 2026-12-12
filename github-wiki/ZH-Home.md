@@ -1,5 +1,7 @@
 > [English](Home) · **简体中文** · [繁體中文](TW-Home) · [日本語](JA-Home) · [한국어](KO-Home) · [हिन्दी](HI-Home) · [Español](ES-Home) · [Português](PT-Home) · [Français](FR-Home) · [Deutsch](DE-Home) · [Русский](RU-Home)
 
+> 本页是翻译，可能落后于英文版；以 [English](Home) 与源码树为准。
+
 # RTM 运行原理
 
 RTM（`real-time-manim`）是 ManimCE 的 **Vulkan 实时渲染后端**，不是 Manim 的分支。它保留 ManimCE 的 `Mobject` / `Animation` 数据模型，只替换“把场景画到屏幕上”的那一层。

@@ -98,6 +98,7 @@ state the drawn walk leaves.
 | `tests/studio/` | **Test Studio**: a GUI that builds a *case pack* (JSON) and a headless runner that executes it (`run.py`); the user picks the scenes and the checks |
 | `tests/parity/` | **RTM vs ManimCE frame metrics**: `missing` / `extra` / `ink` / `psnr` buckets with tolerances, unit-tested on synthetic frames |
 | `tests/test_perf_budget.py` | **speed guards**, opt-in with `RTM_PERF=1` (they need a GPU): a per-scene frame-cost budget that catches catastrophic regressions |
+| `tests/test_agent_docs.py` | **the agent entry points**: `llms-full.txt` is current (`scripts/make_llms_full.py --check`), every `RTM-Wiki/agent/*.md` is linked from `llms.txt`, links resolve, and the wheel's `build_py` hook really copies the docs into `real_time_manim/_agent/` |
 | `scripts/bench/` | the **speed benchmark harness** behind the wiki table (`compare.py`, `best_of.py`, `scene_types_*`, `surface_*`); not part of pytest |
 
 `tests/paint_order_probe.py` is a helper the paint-order tests share, not a suite.

@@ -50,3 +50,10 @@ recursive-exclude dist *
 prune tex_cache
 prune media
 prune downloaded_videos
+
+# Agent-facing docs: shipped in the sdist so a source install has them, and
+# copied into the wheel by setup.py (real_time_manim/_agent/).
+include llms.txt
+include llms-full.txt
+include AGENTS.md
+recursive-include RTM-Wiki/agent *.md

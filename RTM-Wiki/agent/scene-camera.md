@@ -1109,7 +1109,7 @@ No `manim` command is shipped (`manim/cli/` and `__main__.py` removed; no consol
 ### `fast_record_scene(...)`
 
 ```python
-def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
+def fast_record_scene(scene, out_path=None, *, fps=None, width=None, height=None, hidden=True,
                       count_only=False, segment=None, overwrite=True,
                       cleanup=True, verbose=True, jobs=None) -> dict:
 ```
@@ -1134,13 +1134,13 @@ def fast_record_scene(scene, out_path=None, *, fps=60, hidden=True,
 - `eg`:
   ```python
   from real_time_manim.record import fast_record_scene
-  fast_record_scene(MyScene, out_path="clips/demo.mp4", fps=60, hidden=True)
+  fast_record_scene(MyScene, out_path="clips/demo.mp4", hidden=True)
   ```
 
 ### `record_scene(...)`
 
 ```python
-def record_scene(scene, out_path=None, *, fps=60, overwrite=True,
+def record_scene(scene, out_path=None, *, fps=None, width=None, height=None, overwrite=True,
                  cleanup=True, verbose=True) -> dict:
 ```
 
@@ -1182,7 +1182,7 @@ def __init__(self, w=None, h=None, hidden=None, *, fps=None, device=None):
 ### `MLWindow.enable_fast_record(...)`
 
 ```python
-def enable_fast_record(self, path, fps=60, segment=None, hidden=True, count_only=False):
+def enable_fast_record(self, path, fps=None, segment=None, hidden=True, count_only=False):
 ```
 
 | arg | type | default | meaning |
@@ -1193,5 +1193,5 @@ def enable_fast_record(self, path, fps=60, segment=None, hidden=True, count_only
 | `hidden` | `bool` | `True` | hidden window (win32 `ShowWindow(SW_HIDE)`). |
 | `count_only` | `bool` | `False` | count frames only. |
 
-- `notes`: low-level entry used by `fast_record_scene`. If you use this layer directly you own the finish: `MLWindow.close()` alone does not close the encoder — you must call the internal `win._finish_fast_record()`, or the ffmpeg pipe stays open and the video is incomplete/absent. Live counterpart: `win.start_record(path, fps=60)` … `win.stop_record()`. `segment` BMP files start at `frame_000000.bmp`.
+- `notes`: low-level entry used by `fast_record_scene`. If you use this layer directly you own the finish: `MLWindow.close()` alone does not close the encoder — you must call the internal `win._finish_fast_record()`, or the ffmpeg pipe stays open and the video is incomplete/absent. Live counterpart: `win.start_record(path)` … `win.stop_record()`. `segment` BMP files start at `frame_000000.bmp`.
 - `see`: ../zh_CN/01-场景与相机/配置/05-RTM的录制与窗口参数.md

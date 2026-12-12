@@ -1,5 +1,7 @@
 > [English](Home) · [简体中文](ZH-Home) · [繁體中文](TW-Home) · [日本語](JA-Home) · [한국어](KO-Home) · [हिन्दी](HI-Home) · [Español](ES-Home) · **Português** · [Français](FR-Home) · [Deutsch](DE-Home) · [Русский](RU-Home)
 
+> Esta página é uma tradução; valem a versão inglesa [English](Home) e a árvore de código.
+
 # Como o RTM funciona
 
 O RTM (`real-time-manim`) é um **backend de renderização em tempo real acelerado por Vulkan para o ManimCE**, não um fork do Manim. Ele mantém o modelo de dados `Mobject` / `Animation` do próprio ManimCE e substitui apenas a camada que leva a cena à tela.

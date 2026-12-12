@@ -33,6 +33,9 @@ from wheel.bdist_wheel import bdist_wheel as _bdist_wheel
 # Minimum macOS the bundled dylib is built for (native/build_mac.sh).
 MIN_MACOS = "12.0"
 
+# Repository root: the agent docs are copied from here into the wheel.
+ROOT = os.path.dirname(os.path.abspath(__file__))
+
 
 class BinaryDistribution(Distribution):
     """Keep the wheel platform-specific (``Root-Is-Purelib: false``)."""
@@ -89,15 +92,41 @@ class PlatformBuildPy(build_py):
         "linux": ("vulkan_core.dll", "vulkan_core.dylib"),
     }
 
+    #: Agent-facing docs shipped inside the package.  An agent that only has
+    #: the wheel (no repository clone) otherwise cannot see them at all: no
+    #: `llms.txt`, no `AGENTS.md`, no `RTM-Wiki/agent/`.
+    _AGENT_DOCS = ("llms.txt", "llms-full.txt", "AGENTS.md")
+
     def run(self):
         super().run()
         foreign = self._FOREIGN.get(sys.platform)
-        if not foreign:
-            return
-        for name in foreign:
-            stale = os.path.join(self.build_lib, "real_time_manim", name)
-            if os.path.exists(stale):
-                os.remove(stale)
+        if foreign:
+            for name in foreign:
+                stale = os.path.join(self.build_lib, "real_time_manim", name)
+                if os.path.exists(stale):
+                    os.remove(stale)
+        self._copy_agent_docs()
+
+    def _copy_agent_docs(self):
+        """Copy `llms.txt`, `AGENTS.md` and `RTM-Wiki/agent/*.md` into the package.
+
+        Destination: `real_time_manim/_agent/`.  `real_time_manim.agent_docs()`
+        returns that directory, and the package docstring points at it, so
+        `import real_time_manim; help(real_time_manim)` is enough to find the
+        reference instead of a GitHub URL the agent has to know.
+        """
+        dest = os.path.join(self.build_lib, "real_time_manim", "_agent")
+        os.makedirs(dest, exist_ok=True)
+        for name in self._AGENT_DOCS:
+            src = os.path.join(ROOT, name)
+            if os.path.exists(src):
+                self.copy_file(src, os.path.join(dest, name))
+        agent_dir = os.path.join(ROOT, "RTM-Wiki", "agent")
+        if os.path.isdir(agent_dir):
+            for name in sorted(os.listdir(agent_dir)):
+                if name.endswith(".md"):
+                    self.copy_file(os.path.join(agent_dir, name),
+                                   os.path.join(dest, name))
 
 
 def _stub_packages():

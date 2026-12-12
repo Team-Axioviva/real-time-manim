@@ -1,5 +1,7 @@
 > [English](Home) · [简体中文](ZH-Home) · [繁體中文](TW-Home) · [日本語](JA-Home) · **한국어** · [हिन्दी](HI-Home) · [Español](ES-Home) · [Português](PT-Home) · [Français](FR-Home) · [Deutsch](DE-Home) · [Русский](RU-Home)
 
+> 이 페이지는 번역본입니다. 영어판 [English](Home)과 소스 트리가 기준입니다.
+
 # RTM 동작 원리
 
 RTM(`real-time-manim`)은 **ManimCE를 위한 Vulkan 가속 실시간 렌더링 백엔드**이며, Manim 포크가 아닙니다. ManimCE의 `Mobject` / `Animation` 데이터 모델은 그대로 두고, "화를 화면에 그리는" 레이어만 교체합니다.
