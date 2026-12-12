@@ -1,5 +1,12 @@
 """real-time-manim — a Vulkan-accelerated real-time backend for ManimCE.
 
+**Agent-facing reference:** ``real_time_manim.agent_docs()`` returns the
+directory shipped with the package that holds ``llms.txt``, ``AGENTS.md`` and
+the condensed agent wiki (``README``, ``runtime``, ``scene-camera``,
+``gotchas``, ``patterns``, ``runbook``, ...).  Start with ``llms.txt`` and
+``README.md``; the same files live in the repository under ``RTM-Wiki/agent/``.
+
+
 ``import real_time_manim`` gives you **everything**: RTM's own renderer plus the
 complete ManimCE namespace, so a scene never has to ``import manim``::
 
@@ -266,3 +273,26 @@ __all__ = sorted(
        "MeshBatch"}
     | set(_LAZY_EXPORTS)
 )
+
+
+def agent_docs():
+    """Path to the agent-facing docs shipped inside this package.
+
+    The wheel carries ``llms.txt``, ``AGENTS.md`` and the condensed agent wiki
+    under ``real_time_manim/_agent/`` (see ``setup.py::PlatformBuildPy``), so
+    an agent that only has the installed package -- no repository clone, no
+    network -- can still find the reference.  Returns ``None`` for a source
+    checkout that was never built as a wheel; the same files are then at
+    ``RTM-Wiki/agent/``.
+
+    >>> from pathlib import Path
+    >>> (Path(agent_docs()) / "llms.txt").exists()
+    True
+    """
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "_agent", here.parent / "RTM-Wiki" / "agent"):
+        if (candidate / "llms.txt").exists() or (candidate / "README.md").exists():
+            return str(candidate)
+    return None

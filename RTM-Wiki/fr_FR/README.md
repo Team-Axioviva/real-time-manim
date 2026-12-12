@@ -1,5 +1,7 @@
 # RTM-Wiki (manuel français)
 
+> **Cette traduction a une révision de retard.** Pour ce qui est nouveau (le format de sortie : 1920×1080@60 par défaut, configurable jusqu'à 320–7680 px / 1–240 fps), la version anglaise [en_US](../en_US/README.md) et l'arbre source font foi.
+
 Un instantané du manuel français pour Real-Time-Manim (RTM) : **123 pages**, 9 chapitres, **351** clips d’exemple.
 
 Chaque API dispose de sa propre section, chacune avec une vidéo d’exemple ; les tableaux de paramètres précisent « ce que vous pouvez passer / ce que vous ne devez pas passer / pourquoi cela n’a aucun effet ».

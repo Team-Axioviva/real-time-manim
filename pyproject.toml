@@ -70,6 +70,7 @@ test = ["manim>=0.20.0", "pytest>=8.0"]
 [project.urls]
 Homepage = "https://team-axioviva.github.io/real-time-manim_website/"
 Documentation = "https://team-axioviva.github.io/real-time-manim_website/pages/en_US/wiki.html"
+"Agent docs" = "https://github.com/Team-Axioviva/real-time-manim/blob/main/llms.txt"
 Source = "https://github.com/Team-Axioviva/real-time-manim.git"
 Issues = "https://github.com/Team-Axioviva/real-time-manim/issues"
 Wiki = "https://github.com/Team-Axioviva/real-time-manim/wiki"
