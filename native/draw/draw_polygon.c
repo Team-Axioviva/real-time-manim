@@ -77,7 +77,7 @@ void BuildVerticesFromPolygons(const PolygonObj* polygons, int count) {
                     cum = drawn;
                 }
 
-                if (g_vertex_count + 3 > MAX_VERTICES) break;
+                if (g_vertex_count + 3 > g_rtm_budgets.max_vertices) break;
                 PushVertex(fan_x, fan_y, fill_r, fill_g, fill_b, p->alpha);
                 PushVertex(x0, y0, fill_r, fill_g, fill_b, p->alpha);
                 PushVertex(x1, y1, fill_r, fill_g, fill_b, p->alpha);
@@ -113,7 +113,7 @@ void BuildVerticesFromPolygons(const PolygonObj* polygons, int count) {
                 float nx = (-dy / len) * hw;
                 float ny = (dx / len) * hw;
 
-                if (g_vertex_count + 6 > MAX_VERTICES) break;
+                if (g_vertex_count + 6 > g_rtm_budgets.max_vertices) break;
                 PushVertex(x0 + nx, y0 + ny, br, bg, bb, p->alpha);
                 PushVertex(x0 - nx, y0 - ny, br, bg, bb, p->alpha);
                 PushVertex(ex + nx, ey + ny, br, bg, bb, p->alpha);

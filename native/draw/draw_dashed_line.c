@@ -37,7 +37,7 @@ void BuildVerticesFromDashedLines(const DashedLineObj* lines, int count) {
                     float pnx = (-ddy / dlen) * hw;
                     float pny = (ddx / dlen) * hw;
 
-                    if (g_vertex_count + 6 <= MAX_VERTICES) {
+                    if (g_vertex_count + 6 <= g_rtm_budgets.max_vertices) {
                         PushVertex(x1 + pnx, y1 + pny, nr, ng, nb, l->alpha);
                         PushVertex(x1 - pnx, y1 - pny, nr, ng, nb, l->alpha);
                         PushVertex(x2 + pnx, y2 + pny, nr, ng, nb, l->alpha);

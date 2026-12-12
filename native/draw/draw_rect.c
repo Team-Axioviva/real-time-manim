@@ -68,7 +68,7 @@ void BuildVerticesFromRects(const Rect *rects, int count) {
                     cum = drawn;
                 }
 
-                if (g_vertex_count + 3 > MAX_VERTICES) break;
+                if (g_vertex_count + 3 > g_rtm_budgets.max_vertices) break;
                 PushVertex(start_x, start_y, nr, ng, nb, r->alpha);
                 PushVertex(x0, y0, nr, ng, nb, r->alpha);
                 PushVertex(x1, y1, nr, ng, nb, r->alpha);
@@ -103,7 +103,7 @@ void BuildVerticesFromRects(const Rect *rects, int count) {
                 float nx = (-dy / len) * hw2;
                 float ny = (dx / len) * hw2;
 
-                if (g_vertex_count + 6 > MAX_VERTICES) break;
+                if (g_vertex_count + 6 > g_rtm_budgets.max_vertices) break;
                 PushVertex(x0 + nx, y0 + ny, bn, bg, bb, r->alpha);
                 PushVertex(x0 - nx, y0 - ny, bn, bg, bb, r->alpha);
                 PushVertex(ex + nx, ey + ny, bn, bg, bb, r->alpha);

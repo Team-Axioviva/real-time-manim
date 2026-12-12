@@ -24,7 +24,7 @@ void BuildVerticesFromEllipses(const EllipseObj *ellipses, int count) {
         if (fill_segs > segs) fill_segs = segs;
         if (fill_segs < 1) fill_segs = 1;
 
-        if (g_vertex_count + (fill_segs * 3) > MAX_VERTICES) break;
+        if (g_vertex_count + (fill_segs * 3) > g_rtm_budgets.max_vertices) break;
 
         float start_x = e->x + e->rx;
         float start_y = e->y;
@@ -45,7 +45,7 @@ void BuildVerticesFromEllipses(const EllipseObj *ellipses, int count) {
 
         if (e->border_width > 0.0f && sp > 0.0f) {
             int draw_segs = fill_segs;
-            if (g_vertex_count + (draw_segs * 6) > MAX_VERTICES) break;
+            if (g_vertex_count + (draw_segs * 6) > g_rtm_budgets.max_vertices) break;
 
             float inner_r_x = e->rx - e->border_width;
             float inner_r_y = e->ry - e->border_width;

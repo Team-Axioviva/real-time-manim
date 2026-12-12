@@ -2,6 +2,7 @@
 #include "vulkan_texture.h"
 #include "vulkan_post.h"
 #include "draw_common.h"
+#include "rtm_budget.h"
 #include "mesh_shaders.h"
 #include "mesh_lit_shaders.h"
 #include "rtm_export.h"
@@ -39,6 +40,16 @@ VkSwapchainKHR g_swapchain = VK_NULL_HANDLE;
 VkFormat g_swapchain_fmt;
 
 VkExtent2D g_swapchain_ext;
+
+/* Live per-frame budgets (rtm_budget.h).  Initialised to the 1080p floor so a
+   headless probe that calls the tessellator before any swapchain exists still
+   has valid caps; RtmBudgetsApply replaces them at init and on resize. */
+RtmBudgets g_rtm_budgets = {
+    1920u, 1080u, RTM_PIXELS_1080P,
+    RTM_VERTICES_FLOOR, RTM_STRIP_POOL_FLOOR, RTM_BEZIER_SEG_POOL_FLOOR,
+    RTM_SHAPES_FLOOR, RTM_DRAW_CMDS_FLOOR, RTM_READBACK_SLOTS_MIN,
+    0u, 0u, 0u, 0u, 0u
+};
 
 VkImage *g_swapchain_imgs = NULL;
 
@@ -782,6 +793,128 @@ static VkPresentModeKHR ChoosePresentMode(void) {
     return chosen;
 }
 
+/* Last vertex cap we logged, so a live resize prints one line per new budget
+   instead of one per swapchain recreate. */
+static uint32_t g_budget_logged_vertices = 0;
+
+/* --- per-frame budgets ----------------------------------------------------
+   See rtm_budget.h for the formulas, the measured 2.5 vertices/pixel constant
+   and the full memory table.  Everything below is pure arithmetic plus pool
+   resizing; it never touches the render pipeline. */
+
+/* Area-scaled budget for a pool that is not measured per pixel (strips,
+   segments, shape queues): exactly `base` at or below 1080p, otherwise
+   base * W*H / 1080p, clamped to `ceiling`. */
+static uint32_t BudgetScale(uint32_t base, uint64_t pixels, uint32_t ceiling) {
+    if (pixels <= RTM_PIXELS_1080P) return base;
+    uint64_t scaled = ((uint64_t)base * pixels + RTM_PIXELS_1080P - 1)
+                    / RTM_PIXELS_1080P;
+    if (scaled < base) scaled = base;
+    if (scaled > ceiling) scaled = ceiling;
+    return (uint32_t)scaled;
+}
+
+/* Measured fill cost (2.5 vertices per surface pixel).  At/below 1080p the
+   historical constant is returned verbatim so the 1080p output -- and its
+   clipping behaviour -- is bit-for-bit unchanged. */
+static uint32_t VertexBudget(uint64_t pixels) {
+    if (pixels <= RTM_PIXELS_1080P) return RTM_VERTICES_FLOOR;
+    uint64_t scaled = (pixels * 5u + 1u) / 2u;    /* ceil(2.5 * pixels) */
+    if (scaled < RTM_VERTICES_FLOOR) scaled = RTM_VERTICES_FLOOR;
+    if (scaled > RTM_VERTICES_CEILING) scaled = RTM_VERTICES_CEILING;
+    return (uint32_t)scaled;
+}
+
+void RtmBudgetsApply(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+
+    uint64_t pixels = (uint64_t)(uint32_t)width * (uint64_t)(uint32_t)height;
+    g_rtm_budgets.width = (uint32_t)width;
+    g_rtm_budgets.height = (uint32_t)height;
+    g_rtm_budgets.pixels = pixels;
+
+    g_rtm_budgets.max_vertices = VertexBudget(pixels);
+    g_rtm_budgets.strip_pool_points =
+        BudgetScale(RTM_STRIP_POOL_FLOOR, pixels, RTM_STRIP_POOL_CEILING);
+    g_rtm_budgets.bezier_seg_pool =
+        BudgetScale(RTM_BEZIER_SEG_POOL_FLOOR, pixels, RTM_BEZIER_SEG_POOL_CEILING);
+    g_rtm_budgets.max_shapes =
+        BudgetScale(RTM_SHAPES_FLOOR, pixels, RTM_SHAPES_CEILING);
+    g_rtm_budgets.max_draw_cmds =
+        BudgetScale(RTM_DRAW_CMDS_FLOOR, pixels, RTM_DRAW_CMDS_CEILING);
+
+    uint64_t slot_bytes = pixels * 4u;
+    uint64_t slots = slot_bytes ? RTM_READBACK_BUDGET_BYTES / slot_bytes
+                                : RTM_READBACK_SLOTS_MIN;
+    if (slots < RTM_READBACK_SLOTS_MIN) slots = RTM_READBACK_SLOTS_MIN;
+    if (slots > RTM_READBACK_SLOTS_MAX) slots = RTM_READBACK_SLOTS_MAX;
+    g_rtm_budgets.readback_slots = (uint32_t)slots;
+
+    /* Grow only; a shrink keeps the larger buffers (safe and cheap) but the
+       caps above are what the hot loops enforce.  A failed allocation pins
+       the cap to the capacity that exists (see each resizer). */
+    RtmResizeVertexPool();
+    RtmResizeStripPool();
+    RtmResizeBezierPool();
+#ifndef __APPLE__
+    /* macOS keeps its own typed pools in platform_mac.m. */
+    RtmResizeShapePools();
+#endif
+
+    g_rtm_budgets.vertex_bytes = (uint64_t)g_rtm_budgets.max_vertices * 7u * 4u;
+    g_rtm_budgets.strip_pool_bytes =
+        (uint64_t)g_rtm_budgets.strip_pool_points * 3u * 4u;
+    g_rtm_budgets.bezier_seg_bytes =
+        (uint64_t)g_rtm_budgets.bezier_seg_pool * RTM_BEZIER_SEG_BYTES;
+    /* PolygonObj dominates the seven typed queues (see rtm_budget.h). */
+    g_rtm_budgets.shape_bytes =
+        (uint64_t)g_rtm_budgets.max_shapes * sizeof(PolygonObj) +
+        (uint64_t)g_rtm_budgets.max_shapes * 256u;
+    g_rtm_budgets.readback_bytes =
+        slot_bytes * (uint64_t)g_rtm_budgets.readback_slots;
+
+    /* Log only when the budget actually grows beyond 1080p: 1080p runs stay
+       silent (and identical), 4K runs get one line recording the memory. */
+    if (g_rtm_budgets.max_vertices != RTM_VERTICES_FLOOR &&
+        g_rtm_budgets.max_vertices != g_budget_logged_vertices) {
+        g_budget_logged_vertices = g_rtm_budgets.max_vertices;
+        fprintf(stderr,
+                "[RTM budgets] %dx%d: vertices %u (%.0f MiB CPU + GPU), "
+                "strips %u, bezier %u, shapes %u, cmds %u, "
+                "readback %u slots (%.0f MiB)\n",
+                width, height, g_rtm_budgets.max_vertices,
+                (double)g_rtm_budgets.vertex_bytes / (1024.0 * 1024.0),
+                g_rtm_budgets.strip_pool_points, g_rtm_budgets.bezier_seg_pool,
+                g_rtm_budgets.max_shapes, g_rtm_budgets.max_draw_cmds,
+                g_rtm_budgets.readback_slots,
+                (double)g_rtm_budgets.readback_bytes / (1024.0 * 1024.0));
+    }
+}
+
+void RtmBudgetsRelease(void) {
+    RtmReleaseVertexPool();
+    RtmReleaseStripPool();
+    RtmReleaseBezierPool();
+#ifndef __APPLE__
+    RtmReleaseShapePools();
+#endif
+    g_rtm_budgets.width = 1920u;
+    g_rtm_budgets.height = 1080u;
+    g_rtm_budgets.pixels = RTM_PIXELS_1080P;
+    g_rtm_budgets.max_vertices = RTM_VERTICES_FLOOR;
+    g_rtm_budgets.strip_pool_points = RTM_STRIP_POOL_FLOOR;
+    g_rtm_budgets.bezier_seg_pool = RTM_BEZIER_SEG_POOL_FLOOR;
+    g_rtm_budgets.max_shapes = RTM_SHAPES_FLOOR;
+    g_rtm_budgets.max_draw_cmds = RTM_DRAW_CMDS_FLOOR;
+    g_rtm_budgets.readback_slots = RTM_READBACK_SLOTS_MIN;
+    g_rtm_budgets.vertex_bytes = 0;
+    g_rtm_budgets.strip_pool_bytes = 0;
+    g_rtm_budgets.bezier_seg_bytes = 0;
+    g_rtm_budgets.shape_bytes = 0;
+    g_rtm_budgets.readback_bytes = 0;
+    g_budget_logged_vertices = 0;
+}
+
 void CreateSwapchain(void) {
 
     VkSwapchainCreateInfoKHR sci = {0};
@@ -857,6 +990,11 @@ void CreateSwapchain(void) {
     sci.clipped = VK_TRUE;
 
     VK_CHECK(vkCreateSwapchainKHR(g_dev, &sci, NULL, &g_swapchain));
+
+    /* The extent above is final (it was clamped to the surface capabilities),
+       so this is the authoritative size for the CPU-side budgets.  Must run
+       before CreateVertexBuffer sizes the upload buffer. */
+    RtmBudgetsApply((int)g_swapchain_ext.width, (int)g_swapchain_ext.height);
 
     g_swapchain_fmt = VK_FORMAT_B8G8R8A8_UNORM;
 
@@ -1672,9 +1810,13 @@ static void EnsurePerFrameObjects(void) {
 
 }
 
+/* Vertex count the current g_vert_buf was created for (see
+   EnsureVertexBufferCapacity). */
+static uint32_t g_vert_buf_vertices = 0;
+
 static void CreateVertexBuffer(void) {
 
-    VkDeviceSize buf_size = sizeof(float) * 7 * MAX_VERTICES;
+    VkDeviceSize buf_size = sizeof(float) * 7 * g_rtm_budgets.max_vertices;
 
     CreateBuffer(buf_size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
 
@@ -1682,6 +1824,7 @@ static void CreateVertexBuffer(void) {
 
                  &g_vert_buf, &g_vert_buf_mem);
 
+    g_vert_buf_vertices = g_rtm_budgets.max_vertices;
     /* One mapping for the process: PushVertex then writes the frame's vertices
        straight into it instead of filling the CPU array and copying the whole
        thing here every frame (measured 2.0 of 14.8 ms/frame on an 800-circle
@@ -1705,6 +1848,43 @@ static void CreateVertexBuffer(void) {
                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                  &g_mesh_index_buf, &g_mesh_index_buf_mem);
 
+}
+
+/* A live window resize can derive a larger vertex budget (RecreateSwapchain ->
+   CreateSwapchain -> RtmBudgetsApply), so the GPU upload buffer has to grow with
+   it.  Shrinking is skipped: keeping the larger buffer is safe and avoids a
+   reallocation if the user drags the window back.  Called only while the device
+   is idle (RecreateSwapchain waits first) and after CreateVertexBuffer for the
+   initial allocation. */
+static void EnsureVertexBufferCapacity(void) {
+    if (g_vert_buf != VK_NULL_HANDLE &&
+        g_vert_buf_vertices >= g_rtm_budgets.max_vertices) return;
+    if (g_vert_buf != VK_NULL_HANDLE) {
+        /* Drop the mapping first: g_vertex_target would otherwise point into
+           memory that is about to be freed, and every PushVertex of the next
+           frame writes through it. */
+        if (g_vert_buf_mem != VK_NULL_HANDLE && g_vertex_target != g_vertices) {
+            vkUnmapMemory(g_dev, g_vert_buf_mem);
+            g_vertex_target = g_vertices;
+        }
+        vkDestroyBuffer(g_dev, g_vert_buf, NULL);
+        vkFreeMemory(g_dev, g_vert_buf_mem, NULL);
+        g_vert_buf = VK_NULL_HANDLE;
+        g_vert_buf_mem = VK_NULL_HANDLE;
+        g_vert_buf_vertices = 0;
+    }
+    VkDeviceSize buf_size = sizeof(float) * 7 * g_rtm_budgets.max_vertices;
+    CreateBuffer(buf_size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                 &g_vert_buf, &g_vert_buf_mem);
+    g_vert_buf_vertices = g_rtm_budgets.max_vertices;
+    {
+        void *mapped = NULL;
+        if (vkMapMemory(g_dev, g_vert_buf_mem, 0, buf_size, 0, &mapped)
+                == VK_SUCCESS && mapped != NULL) {
+            g_vertex_target = (float *)mapped;
+        }
+    }
 }
 
 void update_mesh_vertex_buffer(const void *data, VkDeviceSize size) {
@@ -1982,6 +2162,9 @@ void RecreateSwapchain(void) {
 
     g_swapchain_ext = (VkExtent2D){(uint32_t)width, (uint32_t)height};
     CreateSwapchain();
+    /* CreateSwapchain re-derives the budgets; grow the upload buffer with them
+       if the new extent needs more vertices. */
+    EnsureVertexBufferCapacity();
     CreateImageViews();
     CreateFramebuffers();
     Post_Init();
@@ -2037,10 +2220,18 @@ void Render_Cleanup(void) {
 
     vkDestroyBuffer(g_dev, g_vert_buf, NULL);
     vkFreeMemory(g_dev, g_vert_buf_mem, NULL);
+    g_vert_buf = VK_NULL_HANDLE;
+    g_vert_buf_mem = VK_NULL_HANDLE;
+    g_vert_buf_vertices = 0;
     vkDestroyBuffer(g_dev, g_mesh_vert_buf, NULL);
     vkFreeMemory(g_dev, g_mesh_vert_buf_mem, NULL);
     vkDestroyBuffer(g_dev, g_mesh_index_buf, NULL);
     vkFreeMemory(g_dev, g_mesh_index_buf_mem, NULL);
+
+    /* Drop any heap pools a >1080p surface installed; the 1080p static floors
+       are never freed.  Safe here: vkDeviceWaitIdle ran at the top and the
+       renderer's own buffers are already gone. */
+    RtmBudgetsRelease();
 
     vkDestroySurfaceKHR(g_inst, g_surface, NULL);
     vkDestroyDevice(g_dev, NULL);

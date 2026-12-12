@@ -4,6 +4,8 @@
 #include "vulkan_texture.h"
 #include "vulkan_post.h"
 #include "draw_common.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 #ifdef __APPLE__
 // Set by RecordCommandBuffer when it records a readback copy this frame;
@@ -58,9 +60,43 @@ void Render_SetBackgroundColor(float r, float g, float b) {
     g_clear_rgb[2] = b < 0.0f ? 0.0f : (b > 1.0f ? 1.0f : b);
 }
 
-float g_vertices[MAX_VERTICES * 7];
-float *g_vertex_target = g_vertices;
+/* Static 1080p scratch (no allocation on the common path) plus the heap block a
+   larger surface installs in RtmResizeVertexPool.  `g_vertices` is the pointer
+   every PushVertex writes through. */
+static float g_vertices_floor[RTM_VERTICES_FLOOR * 7];
+float *g_vertices = g_vertices_floor;
+static uint32_t g_vertices_capacity = RTM_VERTICES_FLOOR;
+/* Where PushVertex lands: the vertex buffer's mapping once CreateVertexBuffer
+   has one, otherwise the CPU array.  It has to follow `g_vertices` whenever the
+   pool moves, or PushVertex would write into a block that was just freed. */
+float *g_vertex_target = g_vertices_floor;
 uint32_t g_vertex_count = 0;
+
+void RtmResizeVertexPool(void) {
+    uint32_t want = g_rtm_budgets.max_vertices;
+    if (want <= g_vertices_capacity) return;
+    float *fresh = (float *)malloc((size_t)want * 7 * sizeof(float));
+    if (fresh == NULL) {
+        g_rtm_budgets.max_vertices = g_vertices_capacity;
+        fprintf(stderr, "[RTM budgets] vertex pool: cannot allocate %u vertices; "
+                        "keeping %u\n", want, g_vertices_capacity);
+        return;
+    }
+    int target_was_cpu = (g_vertex_target == g_vertices);
+    if (g_vertices != g_vertices_floor) free(g_vertices);
+    g_vertices = fresh;
+    g_vertices_capacity = want;
+    if (target_was_cpu) g_vertex_target = fresh;
+}
+
+void RtmReleaseVertexPool(void) {
+    int target_was_cpu = (g_vertex_target == g_vertices);
+    if (g_vertices != g_vertices_floor) free(g_vertices);
+    g_vertices = g_vertices_floor;
+    g_vertices_capacity = RTM_VERTICES_FLOOR;
+    if (target_was_cpu) g_vertex_target = g_vertices_floor;
+    g_vertex_count = 0;
+}
 
 /* Depth of the paint unit being submitted/replayed (see draw_common.h). */
 float g_paint_z = 0.0f;
