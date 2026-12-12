@@ -1,5 +1,7 @@
 > [English](10-LLMs-Txt-Strategy) · [简体中文](ZH-10-LLMs-Txt-Strategy) · [繁體中文](TW-10-LLMs-Txt-Strategy) · [日本語](JA-10-LLMs-Txt-Strategy) · **한국어** · [हिन्दी](HI-10-LLMs-Txt-Strategy) · [Español](ES-10-LLMs-Txt-Strategy) · [Português](PT-10-LLMs-Txt-Strategy) · [Français](FR-10-LLMs-Txt-Strategy) · [Deutsch](DE-10-LLMs-Txt-Strategy) · [Русский](RU-10-LLMs-Txt-Strategy)
 
+> 이 문서는 `llms.txt`의 이전 버전(37~48줄)을 설명합니다. 현재는 66줄이며 `llms-full.txt`와 `python -m real_time_manim` 진입점이 추가되었습니다. 영어판 [English](10-LLMs-Txt-Strategy)과 소스 트리가 기준입니다.
+
 # 10 llms.txt 전략
 
 `llms.txt`는 37줄, 3 KB. 이 파일을 쓸 때 견준 기준은 단순합니다: **이 파일만 읽은 agent는 아무것도 안 읽은 agent와 다른 코드를 써야 한다.** 이 장은 파일을 한 줄씩 쪼개서, 어떤 경험을 미리 넘겨주는지 짚어 봅니다.

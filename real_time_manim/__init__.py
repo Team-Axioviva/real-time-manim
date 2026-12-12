@@ -276,14 +276,16 @@ __all__ = sorted(
 
 
 def agent_docs():
-    """Path to the agent-facing docs shipped inside this package.
+    """Path to the agent-facing docs, whether installed or in a source tree.
 
-    The wheel carries ``llms.txt``, ``AGENTS.md`` and the condensed agent wiki
-    under ``real_time_manim/_agent/`` (see ``setup.py::PlatformBuildPy``), so
-    an agent that only has the installed package -- no repository clone, no
-    network -- can still find the reference.  Returns ``None`` for a source
-    checkout that was never built as a wheel; the same files are then at
-    ``RTM-Wiki/agent/``.
+    The wheel carries ``llms.txt``, ``llms-full.txt``, ``AGENTS.md`` and the
+    condensed agent wiki under ``real_time_manim/_agent/`` (see
+    ``setup.py::PlatformBuildPy``), so an agent that only has the installed
+    package -- no repository clone, no network -- can still find the reference.
+    In a source checkout the same files are at the repository root and in
+    ``RTM-Wiki/agent/``, and this returns the root.
+
+    Returns ``None`` if no copy exists (a broken install).
 
     >>> from pathlib import Path
     >>> (Path(agent_docs()) / "llms.txt").exists()
@@ -292,7 +294,36 @@ def agent_docs():
     from pathlib import Path
 
     here = Path(__file__).resolve().parent
-    for candidate in (here / "_agent", here.parent / "RTM-Wiki" / "agent"):
-        if (candidate / "llms.txt").exists() or (candidate / "README.md").exists():
+    root = here.parent
+    for candidate in (here / "_agent",          # installed wheel
+                      root,                     # source checkout
+                      root / "RTM-Wiki" / "agent"):   # wiki-only copy
+        if (candidate / "llms.txt").exists():
             return str(candidate)
     return None
+
+
+def llms(full=False):
+    """The agent-facing index as text, so one call is enough to read it.
+
+    ``llms()`` returns ``llms.txt`` (the index); ``llms(full=True)`` returns
+    ``llms-full.txt`` -- the whole agent wiki concatenated, for a tool that can
+    only fetch one file.  Both ship inside the package next to this module.
+
+    >>> print(llms().splitlines()[0])
+    # Real-Time Manim (RTM)
+    """
+    from pathlib import Path
+
+    name = "llms-full.txt" if full else "llms.txt"
+    here = Path(__file__).resolve().parent        # .../real_time_manim
+    root = here.parent                            # repo root, or site-packages
+    for base in (here / "_agent",                 # installed wheel
+                 root,                            # source checkout: repo root
+                 root / "RTM-Wiki" / "agent"):    # ... or the brief wiki copy
+        path = base / name
+        if path.exists():
+            return path.read_text(encoding="utf-8")
+    raise FileNotFoundError(
+        "%s is not installed with this package; `real_time_manim.agent_docs()` "
+        "names the directory that should hold it" % name)

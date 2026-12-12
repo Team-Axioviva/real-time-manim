@@ -1,5 +1,7 @@
 > [English](10-LLMs-Txt-Strategy) · [简体中文](ZH-10-LLMs-Txt-Strategy) · [繁體中文](TW-10-LLMs-Txt-Strategy) · [日本語](JA-10-LLMs-Txt-Strategy) · [한국어](KO-10-LLMs-Txt-Strategy) · [हिन्दी](HI-10-LLMs-Txt-Strategy) · [Español](ES-10-LLMs-Txt-Strategy) · [Português](PT-10-LLMs-Txt-Strategy) · **Français** · [Deutsch](DE-10-LLMs-Txt-Strategy) · [Русский](RU-10-LLMs-Txt-Strategy)
 
+> Cette page décrit une version antérieure de `llms.txt` (37–48 lignes). Il en compte désormais 66, avec `llms-full.txt` et `python -m real_time_manim` ; la version anglaise [English](10-LLMs-Txt-Strategy) et l'arbre source font foi.
+
 # 10 La stratégie llms.txt
 
 `llms.txt` fait 37 lignes et 3 Ko. Le test auquel il se frotte est simple : **un agent qui ne lit que ce fichier doit déjà écrire un code différent de celui qui n'a rien lu.** Cette page le démonte ligne à ligne, pour voir exactement quelle expérience il transmet.

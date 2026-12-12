@@ -5,6 +5,12 @@
 > Source of truth: the `real_time_manim/` source tree + `../zh_CN/`. On conflict, the source wins.
 > **This wiki could have errors.** If you found one, please PR a fix to [`real-time-manim`](https://github.com/Team-Axioviva/real-time-manim).
 
+> **No repository clone?** The wheel carries this folder at `real_time_manim/_agent/`:
+> `import real_time_manim; real_time_manim.agent_docs()` returns the path,
+> `real_time_manim.llms()` the index as text, and `python -m real_time_manim`
+> prints it (`--full` for every page concatenated, `--path` for the folder).
+> Nothing below requires network access once the package is installed.
+
 > **Making a video a person will watch? Follow [`runbook.md`](runbook.md) top to bottom.** It is the tested pipeline: fifteen-minute preflight with a storyboard table, a complete copy-paste scaffold, a beat sheet with exact timings, HUD zones and sizes, the stills QA thresholds, recording/verification commands, and a symptom→fix table. The five-line scene below is the *smallest runnable scene*, not a film.
 
 ## 0. TL;DR — minimal runnable

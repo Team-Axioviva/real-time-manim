@@ -21,6 +21,10 @@ faster than the default renderer.
 > **AI agents:** read [`RTM-Wiki/agent/README.md`](RTM-Wiki/agent/README.md) first — the whole API
 > condensed into one greppable reference, with [`gotchas.md`](RTM-Wiki/agent/gotchas.md),
 > [`patterns.md`](RTM-Wiki/agent/patterns.md) and [`llms.txt`](llms.txt).
+> Making a film? [`runbook.md`](RTM-Wiki/agent/runbook.md) is the tested pipeline.
+> Working from an installed package instead of a clone? `python -m real_time_manim` prints that
+> index, `--full` the whole wiki in one file, `--path` the directory holding them; in Python,
+> `real_time_manim.agent_docs()` and `real_time_manim.llms()` reach the same files.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 [![PyPI](https://img.shields.io/pypi/v/real-time-manim.svg)](https://pypi.org/project/real-time-manim/)

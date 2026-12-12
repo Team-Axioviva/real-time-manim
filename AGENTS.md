@@ -3,6 +3,9 @@
 > Guidance for AI agents (Copilot, coding assistants, bots) working in this repository.
 > Dense and structured, like `RTM-Wiki/agent/` — not marketing prose.
 > Canonical agent reference: [`RTM-Wiki/agent/README.md`](RTM-Wiki/agent/README.md) (read it first).
+> With the package installed but no clone: `python -m real_time_manim` prints the same index
+> (`--full` concatenates every page, `--path` prints the folder; `real_time_manim.agent_docs()`
+> and `real_time_manim.llms()` do it from Python).
 > If a fact conflicts between docs: **the source tree (`real_time_manim/`) wins**, then `RTM-Wiki/zh_CN/`, then this file.
 
 ## 1. What this project is

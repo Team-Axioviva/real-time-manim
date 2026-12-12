@@ -95,7 +95,7 @@ class PlatformBuildPy(build_py):
     #: Agent-facing docs shipped inside the package.  An agent that only has
     #: the wheel (no repository clone) otherwise cannot see them at all: no
     #: `llms.txt`, no `AGENTS.md`, no `RTM-Wiki/agent/`.
-    _AGENT_DOCS = ("llms.txt", "AGENTS.md")
+    _AGENT_DOCS = ("llms.txt", "llms-full.txt", "AGENTS.md")
 
     def run(self):
         super().run()

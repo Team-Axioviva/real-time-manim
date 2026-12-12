@@ -1,5 +1,7 @@
 > [English](10-LLMs-Txt-Strategy) · [简体中文](ZH-10-LLMs-Txt-Strategy) · [繁體中文](TW-10-LLMs-Txt-Strategy) · [日本語](JA-10-LLMs-Txt-Strategy) · [한국어](KO-10-LLMs-Txt-Strategy) · **हिन्दी** · [Español](ES-10-LLMs-Txt-Strategy) · [Português](PT-10-LLMs-Txt-Strategy) · [Français](FR-10-LLMs-Txt-Strategy) · [Deutsch](DE-10-LLMs-Txt-Strategy) · [Русский](RU-10-LLMs-Txt-Strategy)
 
+> यह पृष्ठ `llms.txt` के पुराने संस्करण (37–48 पंक्तियाँ) का वर्णन करता है। अब यह 66 पंक्तियाँ है, और `llms-full.txt` तथा `python -m real_time_manim` जुड़ चुके हैं; अंग्रेज़ी [English](10-LLMs-Txt-Strategy) और सोर्स ट्री मान्य हैं।
+
 # 10 llms.txt की रणनीति
 
 `llms.txt` 37 पंक्तियाँ, 3 KB। इसे लिखते वक़्त जिस परीक्षा से गुज़ारा गया है वह सीधी है: **सिर्फ़ यही फ़ाइल पढ़ने वाला agent उससे अलग कोड लिखे जो कुछ भी नहीं पढ़ता।** यह पृष्ठ फ़ाइल को पंक्ति-दर-पंक्ति खोलता है, ताकि दिख जाए कि असल में कौन-सा तजुर्बे आगे थमे गए हैं।

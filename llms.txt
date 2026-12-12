@@ -12,10 +12,13 @@
 - **Performance.** Hidden fast records bake each play's static roots into one texture (`RTM_NO_STATIC_LAYER=1` opts out); `jobs="auto"` only splits at >= 480 frames (~8 s), below that it is slower; native per-frame budgets scale with the surface (`native/rtm_budget.h`), so a dense Surface above 1080p no longer drops fills.
 - **Only 1080p60 is byte-checked.** `tests/output_baselines.py` freezes four 1920x1080@60 md5s; other sizes/rates are verified by the layout/parity matrices in `RESOLUTION_PLAN.md` §8.
 
+> **Making a video a person will watch?** Read [`runbook.md`](RTM-Wiki/agent/runbook.md) top to bottom before writing code: storyboard table, a tested scaffold, beat timings, stills QA thresholds, a symptom→fix table. [`filmcraft.md`](RTM-Wiki/agent/filmcraft.md) explains why those numbers are what they are. The five-line scene in the agent README is the *smallest runnable scene*, not a film.
+
 Start with the agent-facing condensed reference (`RTM-Wiki/agent/README.md`) — it has the facts, hard constraints, entry points, execution modes, a file map, and a suggested read order. The human manual lives in `RTM-Wiki/zh_CN/` (source of truth) and `RTM-Wiki/en_US/`; the source tree is `real_time_manim/`. On any doc conflict, the source tree wins. Report bugs as issues with a minimal runnable Scene; wiki errors are fixed by PR, not issues.
 
 ## Documentation
 
+- [Whole agent wiki in one file](llms-full.txt): `llms.txt` plus every `RTM-Wiki/agent/*.md`, concatenated in the same read order (~700 KB) — for a tool that can only fetch or paste one file; regenerate with `python scripts/make_llms_full.py`
 - [Agent wiki (start here)](RTM-Wiki/agent/README.md): condensed agent-facing reference: facts, constraints, entry points, file map, read order
 - [Output format contract (validator + tested matrix)](RESOLUTION_PLAN.md): the accepted range, why the warning, the aspect rule, and the measured verification matrix
 - [Runtime: install, MLWindow, recording, Timeline](RTM-Wiki/agent/runtime.md)
@@ -26,6 +29,21 @@ Start with the agent-facing condensed reference (`RTM-Wiki/agent/README.md`) —
 - [Full human manual (zh_CN, 144 pages)](RTM-Wiki/zh_CN/README.md)
 - [Full human manual (en_US)](RTM-Wiki/en_US/README.md)
 - [Source-level walkthrough (GitHub wiki, 10 chapters)](https://github.com/Team-Axioviva/real-time-manim/wiki)
+
+## Domain reference (one page per API area)
+
+Every page below is API-by-API with argument tables; read the one for the feature you are about to touch.
+
+- [mobject](RTM-Wiki/agent/mobject.md): construction, containers, placement, measurement, scale/rotate/transform, style, copy/derive, `.animate`, updaters, `ValueTracker`
+- [animation — transform & appearance](RTM-Wiki/agent/animation-transform.md): `Create`/`Uncreate`/`Write`/`Unwrite`, matching and function-driven transforms, fades, grows, emphasis
+- [animation — motion & timing](RTM-Wiki/agent/animation-motion.md): `Rotate`, `MoveAlongPath`/`Homotopy`, `Wait`/`ChangeSpeed`, `LaggedStart`/`Succession`, rate functions, `TracedPath`
+- [geometry](RTM-Wiki/agent/geometry.md): circles/lines/polygons, annotation boxes, boolean ops, `VMobject` styling
+- [text, math & tabular](RTM-Wiki/agent/text.md): `Text`/`MarkupText`/`Paragraph`, `Tex`/`MathTex`, Typst, `Code`, numbers, matrices, tables, images/SVG, braces
+- [coordinates & charts](RTM-Wiki/agent/coords-charts.md): `NumberLine`, `Axes`, `NumberPlane`, plots, areas/Riemann, `BarChart`, `SampleSpace`, scales
+- [3D](RTM-Wiki/agent/three-d.md): 3D primitives, `Surface`/`Sphere`/`Torus`, polyhedra, `ThreeDCamera`
+- [graphs & vector fields](RTM-Wiki/agent/graph-vector.md): `Graph`/`DiGraph`, `VectorField`/`ArrowVectorField`, `StreamLines`
+- [utils](RTM-Wiki/agent/utils.md): `ManimColor` and palette constants, rate functions, direction/math constants, `space_ops`, path/iterable helpers
+
 
 ## Getting Started
 
