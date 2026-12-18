@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 
 import networkx as nx
 from real_time_manim import (
-    Scene, Graph, DiGraph, Text, VGroup,
+    Scene, Graph, DiGraph, Text, MathTex, VGroup,
     BLACK, YELLOW, GREY_B, RED, BLUE, BLUE_E, GREEN, ORANGE,
     UP, DOWN, Write, FadeIn, Create,
 )
@@ -77,18 +77,20 @@ class GraphConfigDemo(Scene):
                  font_size=26, color=GREY_B),
         ).arrange(DOWN, buff=0.06).next_to(title, DOWN, buff=0.3)   #两行参数摘要
         win.play(FadeIn(lab, shift=DOWN), run_time=0.3)   #标签从下方淡入
+        labels = {v: MathTex(str(v), color=BLACK, font_size=20)
+                  for v in [1, 2, 3, 4, 5]}                    #小号黑字标签：数字不糊在边上
         g = Graph(
             [1, 2, 3, 4, 5],                                   #五个顶点
             [(1, 2), (2, 3), (3, 4), (4, 5), (1, 5), (1, 3)],  #六条边
             layout="circular", layout_scale=2.4,               #环形布局并放大一点
-            labels=True,                                       #参数 “labels”
-            label_fill_color=BLACK,                            #参数 “label_fill_color”
+            labels=labels,                                     #参数 “labels”：自定义小号标签
             vertex_config={"radius": 0.16, "color": YELLOW,    #公共顶点样式
                            3: {"color": RED, "radius": 0.26}}, #顶点 3 单独覆盖
             edge_config={"stroke_width": 5, "color": BLUE,     #公共边样式
                          (1, 3): {"stroke_width": 10,          #该边单独覆盖
                                   "color": ORANGE}},
         )
+        g.shift(DOWN * 0.75)   #整体下移，给顶部两行参数说明留出空白
         win.play(Create(g), run_time=1.0)   #逐笔画出整张图
         win.play(Wait(0.6))   #进行 0.6s 的等待
         win.close()   #关闭 RTM 窗口
@@ -138,12 +140,15 @@ class FromNetworkxDemo(Scene):
                    font_size=26, color=GREY_B).next_to(title, DOWN, buff=0.35)   #参数摘要
         win.play(FadeIn(lab, shift=DOWN), run_time=0.3)   #标签从下方淡入
         nxg = nx.wheel_graph(7)   #networkx 的轮状图：中心 0 号 + 外圈 1~6 号
+        labels = {v: MathTex(str(v), color=BLACK, font_size=20)
+                  for v in range(7)}                             #0~6 小号黑色数字标签
         g = Graph.from_networkx(
             nxg,                                                 #现成的 networkx 图
             layout="spring", layout_config={"seed": 5},          #布局名与随机种子
-            labels=True, label_fill_color=BLACK,                #参数 “labels”
+            labels=labels,                                       #参数 “labels”：自定义小号标签
             vertex_config={"color": GREEN, "radius": 0.15},      #公共顶点样式
         )
+        g.shift(DOWN * 0.65)   #整体下移，顶点数字不贴顶部参数说明
         win.play(Create(g), run_time=1.2)   #逐笔画出整张图
         win.play(Wait(0.6))   #进行 0.6s 的等待
         win.close()   #关闭 RTM 窗口

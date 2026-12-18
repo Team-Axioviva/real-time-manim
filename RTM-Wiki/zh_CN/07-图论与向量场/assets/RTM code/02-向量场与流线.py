@@ -54,6 +54,7 @@ class ArrowVectorFieldDemo(Scene):
                 func,                                   #参数 “func”
                 x_range=[-4, 4, 1], y_range=[-2.5, 2.5, 1],   #采样网格
             )
+        vf.shift(DOWN * 0.75)   #整片场下移，顶部箭头避开参数说明
         win.play(FadeIn(vf), run_time=0.8)   #整片箭头淡入
         win.play(Wait(0.6))   #进行 0.6s 的等待
         win.close()   #关闭 RTM 窗口
@@ -75,12 +76,13 @@ class NudgeDemo(Scene):
                  font_size=26, color=GREY_B),
             Text("dot.add_updater(vf.get_nudge_updater(speed=1))",
                  font_size=26, color=GREY_B),
-        ).arrange(DOWN, buff=0.06).next_to(title, DOWN, buff=0.3)   #两行签名标签
+            Text("红点沿场箭头方向流动；橙线 = 单步位移", font_size=22, color=GREY_B),
+        ).arrange(DOWN, buff=0.06).next_to(title, DOWN, buff=0.3)   #两行签名标签 + 方向说明
         win.play(FadeIn(lab, shift=DOWN), run_time=0.3)   #标签从下方淡入
         func = lambda pos: np.sin(pos[1] / 2) * RIGHT + np.cos(pos[0] / 2) * UP   #场函数
-        vf = ArrowVectorField(func, x_range=[-4, 4, 1], y_range=[-2.5, 2.5, 1],
-                              opacity=0.4)   #半透明的场当背景
-        dot = Dot(radius=0.12, color=RED).move_to([-3.5, -1.4, 0])   #出发点
+        vf = ArrowVectorField(func, x_range=[-4, 4, 1], y_range=[-3.3, 0.7, 0.8],
+                              opacity=0.4)   #半透明的场当背景（整体下移，避开顶部三行说明）
+        dot = Dot(radius=0.12, color=RED).move_to([1.5, -2.2, 0])   #出发点：箭头稳定指向左上的区域
         win.play(FadeIn(vf), FadeIn(dot), run_time=0.5)   #场与红点淡入
         start = dot.get_center().copy()   #记住起点
         vf.nudge(dot, dt=1, substeps=20)   #参数 “dt” / “substeps”：RK4 推一大步（直接落位）
@@ -101,14 +103,14 @@ class SubmobjectMoveDemo(Scene):
         win.scene = self   #将名为 “self” 的 manim 窗口，绑定给名为 “win” 的 RTM 窗口
         title = Text("02-VectorField-submobjects", font_size=34, color=YELLOW).to_edge(UP)   #页面标题
         win.play(Write(title), run_time=0.5)   #写出标题
-        lab = Text("vf.start_submobject_movement(speed=1.5) ... stop_...()",
+        lab = Text("vf.start_submobject_movement(speed=0.6) ... stop_...()",
                    font_size=26, color=GREY_B).next_to(title, DOWN, buff=0.3)   #签名标签
         win.play(FadeIn(lab, shift=DOWN), run_time=0.3)   #标签从下方淡入
         func = lambda pos: np.sin(pos[1] / 2) * RIGHT + np.cos(pos[0] / 2) * UP   #场函数
-        vf = ArrowVectorField(func, x_range=[-4, 4, 1.5], y_range=[-2.25, 2.25, 1.5],
-                              color=GREEN)   #稀疏一点的绿色箭头网格
+        vf = ArrowVectorField(func, x_range=[-4, 4, 1.5], y_range=[-2.6, 0.4, 1.0],
+                              color=GREEN)   #稀疏绿色箭头网格（整体下移，给顶部说明和漂移留白）
         win.play(FadeIn(vf), run_time=0.5)   #整片箭头淡入
-        vf.start_submobject_movement(speed=1.5)   #参数 “speed”：所有箭头一起沿场漂移
+        vf.start_submobject_movement(speed=0.6)   #参数 “speed”：所有箭头一起沿场漂移（速度压到不冲出字幕区）
         win.play(Wait(2.0))   #漂移 2 秒
         vf.stop_submobject_movement()   #停在当前位置
         win.play(Wait(0.6))   #进行 0.6s 的等待

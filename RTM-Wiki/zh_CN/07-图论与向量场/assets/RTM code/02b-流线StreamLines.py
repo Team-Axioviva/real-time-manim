@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(
 import numpy as np
 from real_time_manim import (
     Scene, Text, StreamLines,
-    YELLOW, GREY_B, BLUE, UP, DOWN, LEFT,
+    YELLOW, GREY_B, TEAL, UP, DOWN, LEFT,
     Write, FadeIn,
 )
 from real_time_manim.vulkan_bind import MLWindow, Wait
@@ -38,11 +38,12 @@ class StreamLinesCreateDemo(Scene):
         func = lambda pos: np.sin(pos[0] / 2) * UP + np.cos(pos[1] / 2) * LEFT   #场函数
         sl = StreamLines(
             func,                                   #参数 “func”
-            x_range=[-4, 4, 1], y_range=[-2.5, 2.5, 1],   #出生网格
-            color=BLUE,                             #参数 “color”：整体蓝色
-            stroke_width=3,                         #参数 “stroke_width”
-            max_anchors_per_line=15,                #抽稀锚点：创建更快、线更顺
-            virtual_time=1,                         #参数 “virtual_time”：轨迹模拟时长
+            x_range=[-5.4, 5.4, 0.9], y_range=[-2.7, 0.9, 0.9],   #出生网格：居中偏下，避开顶部说明
+            color=TEAL,                             #参数 “color”：统一青色
+            stroke_width=4,                         #参数 “stroke_width”：4 号线宽更饱满
+            max_anchors_per_line=50,                #抽稀锚点：保留平滑弧线
+            virtual_time=3.0,                       #参数 “virtual_time”：更长的连续流线
+            padding=0.45,                           #允许延伸到出生框外一点，弧线不断在边界
         )
         win.play(sl.create(run_time=1.4), run_time=1.4)   #逐条随机顺序画出
         win.play(Wait(0.6))   #进行 0.6s 的等待
@@ -62,11 +63,12 @@ class StreamLinesFlowDemo(Scene):
         func = lambda pos: np.sin(pos[0] / 2) * UP + np.cos(pos[1] / 2) * LEFT   #场函数
         sl = StreamLines(
             func,                                   #参数 “func”
-            x_range=[-4, 4, 1], y_range=[-2.5, 2.5, 1],   #出生网格
-            color=BLUE,                             #参数 “color”：整体蓝色
-            stroke_width=3,                         #参数 “stroke_width”
-            max_anchors_per_line=15,                #抽稀锚点
-            virtual_time=1,                         #参数 “virtual_time”
+            x_range=[-5.4, 5.4, 0.9], y_range=[-2.7, 0.9, 0.9],   #出生网格：居中偏下，避开顶部说明
+            color=TEAL,                             #参数 “color”：统一青色
+            stroke_width=4,                         #参数 “stroke_width”
+            max_anchors_per_line=50,                #抽稀锚点：保留平滑弧线
+            virtual_time=3.0,                       #参数 “virtual_time”：更长的连续流线
+            padding=0.45,                           #允许延伸到出生框外一点，弧线不断在边界
         )
         win.play(sl.create(run_time=0.8), run_time=0.8)   #先把流线画出来
         self.add(sl)   #把 “sl” 收进场景：updater 挂在它身上，不 add 就整片黑屏

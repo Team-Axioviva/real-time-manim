@@ -16,7 +16,7 @@ os.makedirs(OUT, exist_ok=True)
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 5)))
 
 from real_time_manim import (
-    Scene, Graph, Text, VGroup,
+    Scene, Graph, Text, VGroup, MathTex,
     BLACK, YELLOW, GREY_B, ORANGE, UP, DOWN, LEFT,
     Write, FadeIn, Create,
 )
@@ -34,13 +34,16 @@ class GetItemDemo(Scene):
         lab = Text("g[2].animate.shift(...)   g[(1,2)].animate.set_stroke(...)",
                    font_size=26, color=GREY_B).next_to(title, DOWN, buff=0.3)   #签名标签
         win.play(FadeIn(lab, shift=DOWN), run_time=0.3)   #标签从下方淡入
+        labels = {v: MathTex(str(v), color=BLACK, font_size=20)
+                  for v in [1, 2, 3, 4]}                     #小号黑色数字标签
         g = Graph(
             [1, 2, 3, 4], [(1, 2), (2, 3), (3, 4), (4, 1)],   #四个顶点围成一圈
-            layout="circular", layout_scale=2.2,             #环形布局
-            labels=True, label_fill_color=BLACK,             #顶点数字标签
+            layout="circular", layout_scale=1.9,             #环形布局（留出上移空间）
+            labels=labels,                                   #顶点数字标签
         )
+        g.shift(DOWN * 0.65)   #整体下移，给 2 号顶点的上移和顶部说明留出空白
         win.play(Create(g), run_time=0.8)   #逐笔画出整张图
-        win.play(g[2].animate.shift(UP + LEFT), run_time=0.8)   #参数 “k”：挪 2 号顶点，相连的边自动跟随
+        win.play(g[2].animate.shift(UP * 0.6 + LEFT), run_time=0.8)   #参数 “k”：挪 2 号顶点，相连的边自动跟随
         win.play(g[(1, 2)].animate.set_stroke(ORANGE, width=8), run_time=0.5)   #参数 “k”：把 (1,2) 这条边加粗变色
         win.play(Wait(0.6))   #进行 0.6s 的等待
         win.close()   #关闭 RTM 窗口
@@ -110,17 +113,20 @@ class GraphChangeLayoutDemo(Scene):
                  font_size=26, color=GREY_B),
         ).arrange(DOWN, buff=0.06).next_to(title, DOWN, buff=0.3)   #两行签名标签
         win.play(FadeIn(lab, shift=DOWN), run_time=0.3)   #标签从下方淡入
+        labels = {v: MathTex(str(v), color=BLACK, font_size=20)
+                  for v in [1, 2, 3, 4, 5]}   #小号黑色数字标签
         g = Graph(
             [1, 2, 3, 4, 5], [(1, 2), (2, 3), (3, 4), (4, 5), (5, 1)],   #五点成圈
             layout="circular", layout_scale=2.2,   #初始环形布局
-            labels=True, label_fill_color=BLACK,   #顶点数字标签
+            layout_config={"center": [0, -0.85]},   #布局中心下移，避开顶部两行说明
+            labels=labels,                          #顶点数字标签
         )
         win.play(Create(g), run_time=0.6)   #逐笔画出整张图
-        win.play(g.animate.change_layout("spring", layout_config={"seed": 7}),   #参数 “layout”
+        win.play(g.animate.change_layout("spring", layout_config={"seed": 7, "center": [0, -0.85]}),   #参数 “layout”
                  run_time=1.0)   #所有顶点平移到新布局，边跟着走
         win.play(g.animate.change_layout(
-            {1: [-3.2, 0, 0], 2: [-1.6, 0, 0], 3: [0, 0, 0],   #手写坐标字典也是合法布局
-             4: [1.6, 0, 0], 5: [3.2, 0, 0]}), run_time=1.0)   #这次把五个顶点排成一条水平线
+            {1: [-3.2, -0.85, 0], 2: [-1.6, -0.85, 0], 3: [0, -0.85, 0],   #手写坐标字典也是合法布局（整体下移）
+             4: [1.6, -0.85, 0], 5: [3.2, -0.85, 0]}), run_time=1.0)   #这次把五个顶点排成一条水平线
         win.play(Wait(0.6))   #进行 0.6s 的等待
         win.close()   #关闭 RTM 窗口
 
