@@ -193,7 +193,7 @@ class ParagraphDemo(Scene):
 
         # —— 每个位置参数是一段；alignment 控制整块对齐 ——
         p1 = Paragraph("first paragraph", "second paragraph", "third",
-                       alignment="left", font_size=32).move_to([-0.6, 0.9, 0])   #参数 “*text / alignment”
+                       alignment="left", font_size=32, line_spacing=1.2).move_to([-0.6, 0.9, 0])   #参数 “*text / alignment”
         win.play(Write(p1), FadeIn(cap('alignment="left"', p1)), run_time=1.5)
 
         # —— line_spacing：段间距 ——
@@ -209,7 +209,7 @@ class ParagraphDemo(Scene):
         win.close()   #关闭 RTM 窗口
 ```
 
-这段代码在做什么：左边上面是三段文本、`alignment="left"`；下面两段把 `line_spacing` 收到 0.6、改成居中；右边第二块用 `**kwargs` 把 `color=ORANGE` 与 `font="Arial"` 透传给整段文本。
+这段代码在做什么：左边上面是三段文本、`alignment="left"`，并显式用 `line_spacing=1.2` 拉开行距（避免第三行贴到第二行下）；下面两段把 `line_spacing` 收到 0.6、改成居中；右边第二块用 `**kwargs` 把 `color=ORANGE` 与 `font="Arial"` 透传给整段文本。
 
 <video src="assets/RTM output/08-文本Text-paragraph.mp4" controls width="560"></video>
 

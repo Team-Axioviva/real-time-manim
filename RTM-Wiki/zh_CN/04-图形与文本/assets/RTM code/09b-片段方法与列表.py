@@ -174,23 +174,23 @@ class BulletedListDemo(Scene):
 
         # —— buff 收紧 + dot_scale_factor 放大 ——
         bl2 = BulletedList("tight", "spacing", "list", font_size=40,
-                           buff=MED_LARGE_BUFF * 0.3,   #参数 “buff”：条目间距
-                           dot_scale_factor=4)   #参数 “dot_scale_factor”：点号放大
+                           buff=MED_LARGE_BUFF * 0.5,   #参数 “buff”：条目间距
+                           dot_scale_factor=3)   #参数 “dot_scale_factor”：点号放大
         bl2.move_to([2.6, 0.9, 0])
-        cap2 = Text("buff=0.3x  dot_scale_factor=4", font_size=18, color=GREY_B).next_to(bl2, DOWN, buff=0.4)
+        cap2 = Text("buff=0.5x  dot_scale_factor=3", font_size=18, color=GREY_B).next_to(bl2, DOWN, buff=0.45)
         win.play(Write(bl2), FadeIn(cap2), run_time=1.3)
 
         # —— fade_all_but：按“下标”压暗除某条以外的所有条目 ——
         bl3 = BulletedList("alpha", "beta", "gamma", font_size=40).move_to([-1.6, -1.6, 0])
         win.play(Write(bl3), run_time=1.2)
         bl3.fade_all_but(1, opacity=0.25)   #参数 “index_or_string=1”：只有第 1 条保持原样
-        win.play(FadeIn(Text("fade_all_but(1, opacity=0.25)",
-                             font_size=18, color=GREY_B).next_to(bl3, DOWN, buff=0.3)),
-                 run_time=0.9)
+        cap4 = Text("fade_all_but(1, opacity=0.25)",
+                    font_size=18, color=GREY_B).next_to(bl3, DOWN, buff=0.45)
+        win.play(FadeIn(cap4), run_time=0.9)
         bl3.fade_all_but(2, opacity=0.25)   #参数换成 2：改成压暗第 0、1 条
-        win.play(FadeIn(Text("fade_all_but(2, opacity=0.25)",
-                             font_size=18, color=GREY_B).next_to(bl3, DOWN, buff=0.05)),
-                 run_time=0.9)
+        cap5 = Text("fade_all_but(2, opacity=0.25)",
+                    font_size=18, color=GREY_B).next_to(bl3, DOWN, buff=0.45)
+        win.play(FadeOut(cap4), FadeIn(cap5), run_time=0.9)
         win.play(Wait(1.6))   #停留看结果
         win.close()   #关闭 RTM 窗口
 

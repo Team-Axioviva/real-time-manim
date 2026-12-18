@@ -106,7 +106,7 @@ class ParagraphDemo(Scene):
 
         # —— 每个位置参数是一段；alignment 控制整块对齐 ——
         p1 = Paragraph("first paragraph", "second paragraph", "third",
-                       alignment="left", font_size=32).move_to([-0.6, 0.9, 0])   #参数 “*text / alignment”
+                       alignment="left", font_size=32, line_spacing=1.2).move_to([-0.6, 0.9, 0])   #参数 “*text / alignment”
         win.play(Write(p1), FadeIn(cap('alignment="left"', p1)), run_time=1.5)
 
         # —— line_spacing：段间距 ——
