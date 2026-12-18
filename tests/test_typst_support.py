@@ -269,3 +269,129 @@ def test_mathtypst_basic_build():
     assert len(m.submobjects) > 0
     t = ts.Typst("*bold* text")
     assert len(t.submobjects) > 0
+
+
+# ---------------------------------------------------------------------------
+# E9/E10: split MathTex geometry, get_part_by_tex and opacity by tex
+# ---------------------------------------------------------------------------
+
+def _leaf_point_arrays(mob):
+    import numpy as np
+
+    out = []
+
+    def walk(m):
+        subs = getattr(m, "submobjects", None) or []
+        if subs:
+            for s in subs:
+                walk(s)
+        else:
+            pts = getattr(m, "points", None)
+            if pts is not None and len(pts):
+                out.append(np.asarray(pts, dtype=float)[:, :2].copy())
+
+    walk(mob)
+    return out
+
+
+def _leaf_glyphs(mob):
+    out = []
+
+    def walk(m):
+        subs = getattr(m, "submobjects", None) or []
+        if subs:
+            for s in subs:
+                walk(s)
+        elif len(getattr(m, "points", ())) > 0:
+            out.append(m)
+
+    walk(mob)
+    return out
+
+
+def test_split_formula_geometry_matches_joint_typst_pass(latex_calls):
+    """{{x}}^2, +, {{y}}^2, =, {{z}}^2 must use Typst's joint spacing/baseline.
+
+    Each fragment used to be compiled as its own trimmed SVG and laid out
+    with one fixed 0.15-unit buffer, so `+`/`=` lost their binary/relation
+    spacing and descenders like `y` were vertically re-centred instead of
+    sharing the baseline.
+    """
+    import numpy as np
+
+    split = MathTex("{{x}}^2", "+", "{{y}}^2", "=", "{{z}}^2", font_size=72)
+    whole = MathTex(r"x^2 + y^2 = z^2", font_size=72)
+    assert latex_calls == []
+    a = _leaf_point_arrays(split)
+    b = _leaf_point_arrays(whole)
+    assert len(a) == len(b) == 8
+    for pa, pb in zip(a, b):
+        assert np.allclose(pa, pb, atol=1e-4)
+
+    parts = list(split.submobjects)
+    assert [p.tex_string for p in parts] == ["x", "^2", "+", "y", "^2", "=", "z", "^2"]
+    gaps = [parts[i + 1].get_left()[0] - parts[i].get_right()[0]
+            for i in range(len(parts) - 1)]
+    # x→^2 and y→^2 stay tucked in; binary/relation operators get real space.
+    assert gaps[0] < 0.12
+    assert gaps[1] > 0.20          # ^2 → +
+    assert gaps[2] > 0.18          # + → y
+    assert gaps[3] < 0.12          # y → ^2
+    assert gaps[4] > 0.25          # ^2 → =
+    assert gaps[5] > 0.20          # = → z
+    assert gaps[6] < 0.12          # z → ^2
+
+    x = split.get_part_by_tex("x")
+    y = split.get_part_by_tex("y")
+    assert x is not None and y is not None
+    # y shares x's top/baseline but its descender goes below x.
+    assert y.get_top()[1] == pytest.approx(x.get_top()[1], abs=0.02)
+    assert y.get_bottom()[1] < x.get_bottom()[1] - 0.1
+    assert 0.25 < y.width < 0.45
+
+
+def test_get_part_by_tex_b_moves_only_b(latex_calls):
+    import numpy as np
+
+    eq = MathTex("{{a}}", "+", "{{b}}", "=", "{{c}}", font_size=72)
+    assert latex_calls == []
+    b = eq.get_part_by_tex("b")
+    assert b is not None
+    others = [p for p in eq.submobjects if p.tex_string != "b"]
+    before = {id(p): np.array(p.get_center()) for p in others}
+    y0 = float(b.get_center()[1])
+    b.shift(np.array([0.0, 1.2, 0.0]))
+    assert float(b.get_center()[1]) == pytest.approx(y0 + 1.2, abs=1e-6)
+    for p in others:
+        assert np.allclose(p.get_center(), before[id(p)], atol=1e-6)
+
+
+def test_opacity_by_tex_uses_joint_parts(latex_calls):
+    m = MathTex("{{x}}^2", "+", "{{y}}^2", "=", "{{z}}^2", font_size=72)
+    assert latex_calls == []
+    m.set_opacity_by_tex("y", opacity=1.0, remaining_opacity=0.25)
+    for i, part in enumerate(m.submobjects):
+        ops = [float(g.get_fill_opacity()) for g in _leaf_glyphs(part)]
+        assert ops
+        expected = 1.0 if i == 3 else 0.25
+        assert all(v == pytest.approx(expected, abs=1e-6) for v in ops), (
+            part.tex_string, ops)
+
+    # Default opacity=0.5 dims only y and leaves the rest untouched.
+    m2 = MathTex("{{x}}^2", "+", "{{y}}^2", "=", "{{z}}^2", font_size=72)
+    m2.set_opacity_by_tex("y")
+    for i, part in enumerate(m2.submobjects):
+        ops = [float(g.get_fill_opacity()) for g in _leaf_glyphs(part)]
+        expected = 0.5 if i == 3 else 1.0
+        assert all(v == pytest.approx(expected, abs=1e-6) for v in ops), (
+            part.tex_string, ops)
+
+
+def test_typstmath_wraps_display_math_only():
+    """E11: MathTypst/TypstMath is a display equation ($ ... $ with spaces)."""
+    assert ts.TypstMath is ts.MathTypst
+    m = ts.MathTypst("pi r^2")
+    assert m.typst_code == "$ pi r^2 $"
+    # Group markers stay inside the same display math wrapper.
+    g = ts.MathTypst("{{x}}^2")
+    assert g.typst_code.startswith("$ ") and g.typst_code.endswith(" $")

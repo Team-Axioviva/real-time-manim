@@ -850,6 +850,33 @@ def _script_offsets_at(font_size: float) -> tuple[float, float]:
     return _SCRIPT_OFFSETS_48[0] * scale, _SCRIPT_OFFSETS_48[1] * scale
 
 
+_TYPST_PIECE_GLYPH_COUNTS: dict[str, int] = {}
+
+
+def _typst_piece_glyph_count(body: str, font_size: float) -> int:
+    """Number of top-level SVG glyph shapes a Typst math fragment produces.
+
+    The joint-formula render is sliced into per-tex_string parts in source
+    order, so each fragment needs to know how many shapes it owns.  Counts do
+    not depend on font_size (Typst compiles at a fixed size and Manim scales
+    the SVG afterwards), so cache them by fragment body.
+    """
+    if not body:
+        return 0
+    cached = _TYPST_PIECE_GLYPH_COUNTS.get(body)
+    if cached is not None:
+        return cached
+    single = body
+    if body[:1] in ("^", "_"):
+        # A bare script has no base when compiled alone; #h(0pt) gives it an
+        # invisible one.  (The joint formula keeps the raw ``^`` so it attaches
+        # to the previous fragment exactly like TeX does.)
+        single = "#h(0pt)" + body
+    count = len(MathTypst(single, font_size=font_size).submobjects)
+    _TYPST_PIECE_GLYPH_COUNTS[body] = count
+    return count
+
+
 def typst_mathtex_init(self, *tex_strings, arg_separator=" ",
                        substrings_to_isolate=None, tex_to_color_map=None,
                        tex_environment="align*", **kwargs) -> bool:
@@ -857,18 +884,26 @@ def typst_mathtex_init(self, *tex_strings, arg_separator=" ",
 
     Mirrors ``MathTex.__init__``'s observable state (``tex_strings``,
     ``tex_string``, MathTexPart submobjects with ``tex_string`` for
-    TransformMatchingTex, ``tex_to_color_map`` colouring) but renders each
-    prepared string through MathTypst instead of the LaTeX toolchain.
+    TransformMatchingTex, ``tex_to_color_map`` colouring) but renders the
+    **whole formula jointly** through MathTypst instead of compiling each
+    part in isolation.
+
+    Joint rendering is what keeps Typst's operator spacing, baseline
+    alignment (descenders like ``y``/``b``), superscript raise and fraction
+    layout identical to ManimCE's single-TeX-pass layout.  Compiling every
+    ``{{x}}^2`` / ``+`` / ``{{y}}^2`` fragment as its own trimmed SVG and
+    laying them out with one fixed buffer made ``x^2+y^2=z^2`` cramped and
+    vertically misaligned (wiki 09b getpart/opacitybytex CE-vs-RTM gap).
+    The joint SVG's glyphs are partitioned back into the same MathTexPart /
+    substring groups in source order using each fragment's glyph count.
 
     Returns False when any string is not convertible; raises when Typst
     itself fails to compile (the dispatch then falls back to LaTeX).
     """
-    from manim import ORIGIN, Square
+    from manim import ORIGIN
     from manim.constants import DEFAULT_FONT_SIZE, SCALE_FACTOR_PER_FONT_POINT
     from manim.mobject.text.tex_mobject import MATHTEX_SUBSTRING, MathTexPart
     from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-
-    from real_time_manim.window.mathtex import _NORMAL_PART_BUFF
 
     # MathTex.__init__ was intercepted before any base __init__ ran, so give
     # the mobject its base state (points, style defaults) like the LaTeX path
@@ -898,33 +933,21 @@ def typst_mathtex_init(self, *tex_strings, arg_separator=" ",
     self.organize_left_to_right = False
     self.tex_strings = self._prepare_tex_strings(tex_strings)
 
-    # ---- plan the compile jobs ------------------------------------------
-    # Each tex_string is split into segments by substrings_to_isolate (the
-    # same leftmost-longest rule the LaTeX path uses when it injects
-    # dvisvgm group tags), and every segment becomes its own Typst compile.
-    plan = []        # per main string: [(kind, body, ss_id), ...]
-    valigns = []     # per main string: None | "sup" | "sub"
-    matched = []     # (tex_string, id) entries for get_part_by_tex & co
-    all_bodies = []  # every non-empty Typst body, compiled in parallel
+    # ---- plan: per main tex_string, its isolated fragments ---------------
+    plan = []          # [[(kind, body, ss_id), ...], ...]
+    matched = []       # (tex_string, id) entries for get_part_by_tex & co
+    joint_pieces = []  # converted fragments, concatenated in source order
+    all_bodies = []    # every Typst body to warm (fragments + joint formula)
     ss_idx = 0
     for idx, ts in enumerate(self.tex_strings):
         matched.append((ts, f"unique{idx:03d}"))
         entries = []
-        valign = None
         for kind, text in _split_by_substrings(self.substrings_to_isolate, ts):
             if not text:
                 continue
             body = latex_to_typst_math(text)
             if body is None:
                 return False
-            if body[:1] in ("^", "_"):
-                # A fragment starting with a script (from "{{x}}^2", which
-                # splits off "^2") has no base to attach to when compiled
-                # alone; give it a zero-width one so it renders as a bare
-                # superscript/subscript instead of failing to compile.
-                if valign is None:
-                    valign = "sup" if body[0] == "^" else "sub"
-                body = "#h(0pt)" + body
             if kind == "sub":
                 ss_id = f"unique{ss_idx:03d}{MATHTEX_SUBSTRING}"
                 ss_idx += 1
@@ -932,83 +955,69 @@ def typst_mathtex_init(self, *tex_strings, arg_separator=" ",
             else:
                 ss_id = None
             entries.append((kind, body, ss_id))
-            all_bodies.append(body)
+            if body:
+                joint_pieces.append(body)
+                single = ("#h(0pt)" + body) if body[:1] in ("^", "_") else body
+                all_bodies.append(single)
         plan.append(entries)
-        valigns.append(valign)
 
-    if any(v is not None for v in valigns):
-        # Calibration formulas for the script offsets -- submitted to the
-        # pool with everything else so measuring costs no extra latency.
-        all_bodies.extend(("x^2", "x_n"))
+    joint_pieces = [b for b in joint_pieces if b]
+    if not joint_pieces:
+        return False
+    if joint_pieces[0][:1] in ("^", "_"):
+        joint_pieces[0] = "#h(0pt)" + joint_pieces[0]
+    joint_body = " ".join(joint_pieces)
+    all_bodies.append(joint_body)
 
-    # Submit every segment to the background pool first, then await: a
-    # multi-part formula compiles in parallel instead of serially.  Bodies
-    # repeat across parts (" + " shows up in every equation), and the SVG
-    # cache is content-hashed anyway, so compile each distinct body once.
+    # Compile every fragment (for glyph counts) and the joint formula on the
+    # pool; the cache makes this one Typst compile per distinct body.
     warmup_typst_math(list(dict.fromkeys(all_bodies)))
 
-    # ---- build the parts --------------------------------------------------
-    parts = []
-    id_to_vgroup = {}
     typst_kwargs = {"font_size": font_size}
     if color is not None:
         typst_kwargs["color"] = color
+    joint = MathTypst(joint_body, **typst_kwargs)
+    glyphs = list(joint.submobjects)
+
+    # ---- slice the joint glyph stream back into parts --------------------
+    # Typst emits SVG shapes in source order (fraction bars are already put
+    # back into numerator / bar / denominator order by _reorder_fraction_bars
+    # in MathTypst.__init__), so each fragment owns the next N glyphs.
+    parts = []
+    id_to_vgroup = {}
+    glyph_pos = 0
     for idx, entries in enumerate(plan):
         part = MathTexPart()
         part.tex_string = self.tex_strings[idx]
         part.fill_opacity = 1.0
-        cursor = 0.0
         for kind, body, ss_id in entries:
-            if body == "":
-                seg = VGroup(Square(0.01, fill_opacity=0, stroke_width=0))
-            else:
-                seg = VGroup(*MathTypst(body, **typst_kwargs).submobjects)
-            # Lay the segments of one string out sequentially; they are
-            # pieces of a single formula, so no buff between them.
-            seg.move_to([cursor + seg.width / 2, 0, 0])
-            cursor = seg.get_right()[0]
+            count = _typst_piece_glyph_count(body, font_size)
+            chunk = glyphs[glyph_pos:glyph_pos + count]
+            glyph_pos += len(chunk)
+            if not chunk:
+                continue
             if kind == "sub":
-                # Wrap substring glyphs in a nested group, like the SVG
-                # nesting in the LaTeX path, so set_color_by_tex can
-                # recolour just that substring.
                 grp = VMobject()
-                grp.add(*seg.submobjects)
+                grp.add(*chunk)
                 id_to_vgroup[ss_id] = grp
                 part.add(grp)
             else:
-                part.add(*seg.submobjects)
+                part.add(*chunk)
         parts.append(part)
         id_to_vgroup[f"unique{idx:03d}"] = part
 
-    # ---- lay the parts out ------------------------------------------------
-    # Same horizontal scheme as _layout_math_parts (sequential run with the
-    # normal buff) but split-off script parts are placed by their calibrated
-    # baseline offsets instead of being vertically centred, which would drag
-    # a raised "2" back down to mid-height.
-    sup_raise, sub_drop = (
-        _script_offsets_at(font_size)
-        if any(v is not None for v in valigns)
-        else (0.0, 0.0)
-    )
-    cursor_x = 0.0
-    prev_height = None
-    for part, valign in zip(parts, valigns):
-        h = part.height
-        if valign == "sup" and prev_height is not None and part.submobjects:
-            # Anchor on the part's first glyph (the raised script): put its
-            # ink bottom at the previous part's baseline + the joint-render
-            # raise.  The rest of the part keeps Typst's own relative layout.
-            anchor_bottom = float(part.submobjects[0].get_bottom()[1])
-            dy = -prev_height / 2 + sup_raise - anchor_bottom
-        elif valign == "sub" and prev_height is not None and part.submobjects:
-            anchor_top = float(part.submobjects[0].get_top()[1])
-            dy = -prev_height / 2 - sub_drop - anchor_top
+    # Defensive: any glyph Typst emitted beyond the fragment counts belongs
+    # to the last part (e.g. a future Typst feature emitting an extra mark).
+    if glyph_pos < len(glyphs) and parts:
+        tail = glyphs[glyph_pos:]
+        last = plan[-1]
+        if last and last[-1][0] == "sub" and last[-1][2] in id_to_vgroup:
+            id_to_vgroup[last[-1][2]].add(*tail)
         else:
-            dy = 0.0
-        part.move_to([cursor_x + part.width / 2, dy, 0])
-        cursor_x = part.get_right()[0] + _NORMAL_PART_BUFF
-        prev_height = h
+            parts[-1].add(*tail)
+
     result = VGroup(*parts)
+    # The joint MathTypst is already centered at ORIGIN; keep it there.
     result.move_to(ORIGIN)
 
     self.tex_string = self.arg_separator.join(self.tex_strings)
@@ -1022,7 +1031,7 @@ def typst_mathtex_init(self, *tex_strings, arg_separator=" ",
     # font_size property semantics: getter == height / initial_height /
     # SCALE_FACTOR_PER_FONT_POINT, where initial_height is the *unscaled*
     # natural height (the LaTeX path records the raw SVG import height).
-    # Our parts were already built at font_size, so back it out.
+    # Our formula was already built at font_size, so back it out.
     if self.height > 0:
         self.initial_height = self.height / font_size / SCALE_FACTOR_PER_FONT_POINT
     else:  # pragma: no cover - fully empty content
