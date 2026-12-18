@@ -261,24 +261,22 @@ class Animation:
     def clean_up_from_scene(self, scene):
         """Remove the animated mobject from the scene when this is a remover.
 
-        manim's ``Animation.clean_up_from_scene`` does exactly this::
-
-            if self.remover:
-                self.scene.remove(self.mobject)
-
-        RTM's base was a no-op, so ``FadeOut`` / ``Uncreate(remover=True)``
-        only parked the mobject at opacity 0 and left it as a (transparent)
-        scene ROOT forever: long scenes accumulated dead roots, and a later
-        ``FadeOut(VGroup(...))`` or ``mobjects`` assertion saw them.  Only
-        top-level roots may be removed -- animating a submobject must leave its
-        parent in place, which is manim's behaviour too.
+        manim's ``Animation.clean_up_from_scene`` calls
+        ``scene.remove(self.mobject)`` unconditionally.  ``Scene.remove``
+        restructures the tree, so fading out a submobject removes it from its
+        parent (and dissolves/promotes the rest of the family) exactly like
+        CE.  The old guard only passed top-level roots: after ``Swap(a, b)``
+        both Texts live inside the animation's ``Group``, so ``FadeOut(a)`` /
+        ``FadeOut(b)`` left the whole group in the scene; RTM's own FadeOut then
+        released its opacity channel in ``finish()`` and the two labels popped
+        back to full opacity for the rest of the clip (04-位置互换与复制式变换).
         """
         if not getattr(self, "remover", False) or self.mobject is None:
             return
         try:
-            roots = getattr(scene, "mobjects", None)
-            if roots is not None and self.mobject in roots:
-                scene.remove(self.mobject)
+            remove = getattr(scene, "remove", None)
+            if callable(remove):
+                remove(self.mobject)
         except Exception:
             pass
 
