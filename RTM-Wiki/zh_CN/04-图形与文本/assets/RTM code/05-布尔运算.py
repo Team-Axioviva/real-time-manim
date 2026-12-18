@@ -122,13 +122,14 @@ class IntersectionDemo(Scene):
         win.play(FadeIn(inputs(a, b)), FadeIn(inter),
                  FadeIn(Text("Intersection(a, b)", font_size=18, color=GREY_B).next_to(inter, DOWN, buff=0.25)), run_time=1.3)
 
-        # —— 三个形状：公共区域更小 ——
-        c = Circle(radius=0.85, color=TEAL).move_to([2.1, 1.4, 0])
-        d = Circle(radius=0.85, color=GREEN).move_to([3.3, 1.4, 0])
-        e = Circle(radius=0.85, color=PURPLE).move_to([2.7, 0.4, 0])
-        three = Intersection(c, d, e, color=WHITE).set_fill(WHITE, 0.8).move_to([2.7, 1.3, 0])
+        # —— 三个形状：三圆靠拢并放大半径，让公共交集够大；结果单独放大另放右侧 ——
+        c = Circle(radius=0.95, color=TEAL).move_to([1.30, 1.45, 0])
+        d = Circle(radius=0.95, color=GREEN).move_to([2.20, 1.45, 0])
+        e = Circle(radius=0.95, color=PURPLE).move_to([1.75, 0.66, 0])
+        three = Intersection(c, d, e, color=WHITE).set_fill(WHITE, 0.8)
+        three.scale(1.8).move_to([4.85, 1.25, 0])
         win.play(FadeIn(inputs(c, d, e)), FadeIn(three),   #三个输入圆也要画出来，否则只剩交集
-                 FadeIn(Text("Intersection(c, d, e)", font_size=18, color=GREY_B).next_to(three, DOWN, buff=0.25)), run_time=1.3)
+                 FadeIn(Text("Intersection(c, d, e)", font_size=18, color=GREY_B).next_to(three, DOWN, buff=0.35)), run_time=1.3)
 
         # —— 样式 kwargs ——
         a2 = Square(side_length=1.5, color=BLUE).move_to([-4.6, -1.8, 0])
@@ -161,10 +162,10 @@ class ExclusionDemo(Scene):
         win.play(FadeIn(inputs(a, b)), FadeIn(ex),
                  FadeIn(Text("Exclusion(圆, 方块)", font_size=18, color=GREY_B).next_to(ex, DOWN, buff=0.25)), run_time=1.3)
 
-        # —— 两个圆：得到两片月牙（XOR）——
-        c = Circle(radius=0.85, color=ORANGE).move_to([2.2, 1.2, 0])
-        d = Circle(radius=0.85, color=TEAL).move_to([3.2, 1.2, 0])
-        ex2 = Exclusion(c, d, color=YELLOW).set_fill(YELLOW, 0.7).move_to([4.6, 1.2, 0])
+        # —— 两个圆：得到两片月牙（XOR）；输入靠拢让月牙更明显，结果另放右侧留白 ——
+        c = Circle(radius=0.85, color=ORANGE).move_to([1.20, 1.2, 0])
+        d = Circle(radius=0.85, color=TEAL).move_to([1.80, 1.2, 0])
+        ex2 = Exclusion(c, d, color=YELLOW).set_fill(YELLOW, 0.7).move_to([4.9, 1.2, 0])
         win.play(FadeIn(inputs(c, d)), FadeIn(ex2),
                  FadeIn(Text("Exclusion(圆, 圆) = 两片月牙", font_size=18, color=GREY_B).next_to(ex2, DOWN, buff=0.25)), run_time=1.3)
 

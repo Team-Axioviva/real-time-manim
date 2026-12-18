@@ -199,6 +199,26 @@ def test_star_is_untouched():
     assert segments == _expected_edges(mob, size)
 
 
+def test_polygram_after_create_keeps_each_groups_closing_edge():
+    """Create leaves `_vulkan_points_partial=True` at the completed path.
+
+    `_send_polygon` then took the cut-path branch, which split the corners into
+    two groups but passed one `stroke_closed=False` to every group; only the
+    last group got its closing point appended.  The big triangle of the wiki
+    `LabeledPolygram` two-ring sample lost its left edge after Create (and
+    still in the final Wait).  Every complete ring must stay closed.
+    """
+    mob = hexagram_polygram()
+    mob._vulkan_points_partial = True
+    mob._vulkan_progress = 1.0
+    segments, _, size = _capture(mob)
+    expected = _expected_edges(mob, size)
+    assert len(expected) == 6
+    assert segments == expected, (
+        "a finished Create left a Polygram group open: missing %s / invented %s"
+        % (sorted(expected - segments)[:4], sorted(segments - expected)[:4]))
+
+
 def test_a_filled_hexagram_fills_each_triangle_separately():
     """native fans a fill from one origin, so the groups cannot share an
     AddPolygon: fanning both triangles from the hexagram's centroid fills the

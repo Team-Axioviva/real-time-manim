@@ -368,6 +368,68 @@ class PathMixin:
             return [verts]                # unclosed path, or a plain Polygon
         return [verts[a:b] for a, b in bounds]
 
+    @staticmethod
+    def _polygram_cut_groups(mob, cut, nppc):
+        """Split a (possibly partial) cut path into connected subpaths.
+
+        Returns ``(groups, closed_flags)``.  ``cut`` is ``mob.points`` after
+        manim's ``ShowPartial.pointwise_become_partial`` (or the complete path
+        once a Create finished).  Each cubic contributes its start anchor
+        (``cut[::nppc]``) and its end anchor (``cut[nppc-1::nppc]``); a new
+        subpath starts where consecutive anchors differ.  A complete loop
+        closes on itself; the one open tail (the pen tip of a partial reveal)
+        gets its final point appended and stays open.
+
+        This replaces the old call to :meth:`_polygram_groups` on
+        ``cut[::nppc]``, which returned closed *corner* loops but then applied
+        one global ``stroke_closed=False`` to all of them.  A two-ring
+        ``LabeledPolygram`` under ``Create`` therefore lost the closing edge
+        of every earlier ring (the left side of the big triangle in
+        ``04b-带标签标注-labeledpoly``), and an open tail could bridge two
+        vertex groups.  Per-group closure keeps each ring closed and each open
+        tail separate.
+        """
+        try:
+            starts = cut[::nppc]
+            ends = cut[nppc - 1::nppc]
+        except Exception:
+            return None, None
+        if len(starts) == 0 or len(ends) != len(starts):
+            return None, None
+        try:
+            consider_equal = mob.consider_points_equals
+        except Exception:                                   # pragma: no cover
+            consider_equal = None
+
+        def _same(a, b):
+            if consider_equal is not None:
+                try:
+                    return bool(consider_equal(a, b))
+                except Exception:                           # pragma: no cover
+                    pass
+            return bool(np.allclose(a, b))
+
+        groups = []
+        closed = []
+        current = [np.asarray(starts[0], dtype=float)]
+        for i in range(1, len(starts)):
+            if _same(ends[i - 1], starts[i]):
+                current.append(np.asarray(starts[i], dtype=float))
+                continue
+            groups.append(current)
+            closed.append(len(current) >= 3 and _same(ends[i - 1],
+                                                      current[0]))
+            current = [np.asarray(starts[i], dtype=float)]
+        last_end = np.asarray(cut[-1], dtype=float)
+        if len(current) >= 3 and _same(last_end, current[0]):
+            groups.append(current)
+            closed.append(True)
+        else:
+            current.append(last_end)
+            groups.append(current)
+            closed.append(False)
+        return groups, closed
+
     def _polygon_flat(self, verts, w, h, parent_offset, rot, sx, sy):
         """Screen-space ``x0,y0,x1,y1,...`` for one vertex group."""
         flat = []
@@ -507,6 +569,7 @@ class PathMixin:
         # `stroke_progress`, so windowing the already-cut vertices by
         # `progress` again cut it a second time.
         stroke_closed = True
+        stroke_closed_flags = None
         stroke_flats = flats
         stroke_windows = windows
         cut_path = bool(getattr(mob, "_vulkan_points_partial", False))
@@ -517,18 +580,15 @@ class PathMixin:
                 cut = None
             if cut is not None and len(cut) >= 4:
                 nppc = int(getattr(mob, "n_points_per_curve", 4) or 4)
-                corners = cut[::nppc]
-                cut_groups = self._polygram_groups(mob, corners)
+                cut_groups, cut_closed = self._polygram_cut_groups(
+                    mob, cut, nppc)
                 if cut_groups:
-                    last = cut[-1]
-                    if not np.allclose(np.asarray(cut_groups[-1][-1]), last):
-                        cut_groups[-1] = list(cut_groups[-1]) + [last]
                     stroke_flats = [
                         self._polygon_flat(g, w, h, parent_offset, rot, sx, sy)
                         for g in cut_groups]
                     stroke_windows = self._group_windows(
                         stroke_flats, progress_lower, progress_upper)
-                    stroke_closed = False
+                    stroke_closed_flags = cut_closed
 
         join = self._strip_join(mob)
         if fo <= 0:
@@ -540,10 +600,13 @@ class PathMixin:
                 # GREY_E fill with stroke_width=0; measured +4755 excess ink px
                 # against a 3128 px deficit, d(last) +1.02).
                 return
-            for flat, (flat_lower, flat_upper) in zip(stroke_flats,
-                                                       stroke_windows):
+            closed_flags = (stroke_closed_flags
+                            if stroke_closed_flags is not None
+                            else [stroke_closed] * len(stroke_flats))
+            for flat, (flat_lower, flat_upper), closed in zip(
+                    stroke_flats, stroke_windows, closed_flags):
                 self._stroke_polyline_with_progress(
-                    flat, stroke_closed, flat_lower, flat_upper,
+                    flat, closed, flat_lower, flat_upper,
                     br, bg, bb,
                     bw, alpha * so, join)
         else:
@@ -612,9 +675,12 @@ class PathMixin:
             if so > 0 and bw > 0:
                 # `bw <= 0` means `stroke_width=0`: no stroke at all, even though
                 # the rgba alpha reads 1.0 (see the fill-only branch above).
-                for flat, (flat_lower, flat_upper) in zip(stroke_flats,
-                                                           stroke_windows):
+                closed_flags = (stroke_closed_flags
+                                if stroke_closed_flags is not None
+                                else [stroke_closed] * len(stroke_flats))
+                for flat, (flat_lower, flat_upper), closed in zip(
+                        stroke_flats, stroke_windows, closed_flags):
                     self._stroke_polyline_with_progress(
-                        flat, stroke_closed, flat_lower, flat_upper,
+                        flat, closed, flat_lower, flat_upper,
                         br, bg, bb,
                         bw, alpha * so, join)

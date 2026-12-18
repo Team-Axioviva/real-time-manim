@@ -30,6 +30,7 @@ target usually is) still falls back to the family bbox.  Pure Python, no
 ffmpeg, no video comparison.
 """
 import sys
+import numpy as np
 from pathlib import Path
 
 import shutil
@@ -51,7 +52,7 @@ if str(ROOT) not in sys.path:
 try:
     import real_time_manim.camera_state as camera_state
     import real_time_manim.vulkan_bind as vb
-    from manim import BLUE, LEFT, UP, YELLOW, Dot, RoundedRectangle, VDict
+    from manim import BLUE, LEFT, UP, YELLOW, Circle, Dot, RoundedRectangle, VDict
 except Exception as e:  # pragma: no cover - import guard
     pytest.skip("manim/RTM unavailable: %s" % e, allow_module_level=True)
 
@@ -204,6 +205,68 @@ def test_pointless_mobject_falls_back_to_the_family_bbox(renderer, viewport):
     assert got[1] == pytest.approx(want_y, abs=TOL)
     assert got[2] == pytest.approx(min(t.width, t.height) / 2.0 * PX_PER_UNIT,
                                    abs=TOL)
+
+
+def emitted_circle_shape(renderer, mob):
+    """(x, y, radius) from `_send_circle`'s AddCircle call, or None."""
+    orig = renderer.dll.AddCircle
+    rec = []
+
+    def _cap(*a):
+        rec.append((float(a[0]), float(a[1]), float(a[2])))
+        return 0
+
+    renderer.dll.AddCircle = _cap
+    try:
+        renderer._send_circle(mob, 1.0, W, H, 0.0, None)
+    finally:
+        renderer.dll.AddCircle = orig
+    return rec[0] if rec else None
+
+
+def test_labelled_circle_centre_and_radius_ignore_the_key(renderer, viewport):
+    """A Circle in VDict(show_keys=True) carries a Tex child.
+
+    `_send_circle` used path_center()/_oncurve_radius() over the family bbox:
+    the Tex key dragged the disc left onto the label and inflated its radius
+    from 0.55 to ~0.78 units (wiki 06-容器与组合/vdict: `c` embedded in the
+    blue ring, while CE leaves the 0.25-unit gap).  Own points give CE's
+    centre and radius.
+    """
+    camera_state._viewport = None
+    registry = VDict({"c": Circle(radius=0.55, color=BLUE)}, show_keys=True)
+    mob = registry["c"]
+    assert len(mob.submobjects) == 1, "VDict(show_keys=True) lost the key label"
+    pts = mob.points
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    centre = (lo + hi) / 2.0
+    rad = float(np.linalg.norm(pts[0][:2] - centre[:2]))
+    assert rad == pytest.approx(0.55, abs=1e-6)
+    assert mob.get_center()[0] < centre[0] - 0.1, (
+        "fixture stopped reproducing: the family centre should sit left of "
+        "the circle because the key label is added on the LEFT")
+
+    got = emitted_circle_shape(renderer, mob)
+    assert got is not None, "_send_circle emitted no AddCircle"
+    want_x, want_y = to_screen(centre)
+    assert got[0] == pytest.approx(want_x, abs=TOL), (
+        "labelled Circle drawn at x=%.1f px, CE draws its own points at %.1f "
+        "px (family bbox included the key label)" % (got[0], want_x))
+    assert got[1] == pytest.approx(want_y, abs=TOL)
+    assert got[2] == pytest.approx(rad * PX_PER_UNIT, abs=TOL), (
+        "labelled Circle radius %.2f px, CE draws %.2f px"
+        % (got[2], rad * PX_PER_UNIT))
+
+
+def test_unlabelled_circle_is_unchanged(renderer, viewport):
+    camera_state._viewport = None
+    mob = Circle(radius=0.55, color=BLUE)
+    got = emitted_circle_shape(renderer, mob)
+    assert got is not None
+    want_x, want_y = to_screen(mob.get_center())
+    assert got[0] == pytest.approx(want_x, abs=TOL)
+    assert got[1] == pytest.approx(want_y, abs=TOL)
+    assert got[2] == pytest.approx(0.55 * PX_PER_UNIT, abs=TOL)
 
 
 def test_own_point_box_helper_is_the_circle_geometry(labelled_dot):

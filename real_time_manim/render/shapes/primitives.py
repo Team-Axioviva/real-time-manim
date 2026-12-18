@@ -256,6 +256,28 @@ class PrimitiveMixin:
             self._emit_stroke_strip(pts, sw, cr, cg, cb, a)
 
     @staticmethod
+    def _own_points_center(mob):
+        """Centre of ``mob``'s OWN points, ignoring any child submobjects.
+
+        Geometry senders that draw a primitive from one centre/radius must
+        measure the primitive's own path, not the family bbox.  A Circle in a
+        ``VDict(show_keys=True)`` carries its ``Tex`` key as a child; ``get_center``
+        / ``path_center`` include that label, shifting the disc left and
+        inflating its radius to cover the label.  The anchors' own bbox is the
+        circle's true centre (and matches ``_circle_round_radius_uncached``).
+        """
+        pts = getattr(mob, "points", None)
+        try:
+            if pts is not None and len(pts):
+                lo = pts.min(axis=0)
+                hi = pts.max(axis=0)
+                c = (lo + hi) / 2.0
+                return float(c[0]), float(c[1]), float(c[2])
+        except Exception:
+            pass
+        return path_center(mob)
+
+    @staticmethod
     def _oncurve_radius(mob):
         """The radius of the curve a `Circle` actually strokes, in manim units.
 
@@ -281,7 +303,7 @@ class PrimitiveMixin:
         the mobject underwent, which the `radius` attribute does not.
         """
         try:
-            c = np.asarray(path_center(mob), dtype=float)
+            c = np.asarray(PrimitiveMixin._own_points_center(mob), dtype=float)
             s = np.asarray(mob.get_start(), dtype=float)
             r = float(np.linalg.norm(s[:2] - c[:2]))
             if r > 0.0 and np.isfinite(r):
@@ -476,7 +498,7 @@ class PrimitiveMixin:
                 mob.__dict__['_rtm_circle_last'] = sig
         except Exception:
             sig = None
-        cx, cy, cz = path_center(mob)
+        cx, cy, cz = self._own_points_center(mob)
         if parent_offset is not None:
             cx += parent_offset[0]; cy += parent_offset[1]
         about = mob.__dict__.get('_rotation_about_point')

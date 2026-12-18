@@ -88,7 +88,9 @@ class AngleThreePointsDemo(Scene):
         c = ORIGIN + RIGHT * 0.6 + UP * 0.8   #参数 “C” 终点
         dots = VGroup(Dot(a, radius=0.07, color=WHITE), Dot(b, radius=0.07, color=WHITE),
                       Dot(c, radius=0.07, color=WHITE))   #三个顶点用小圆点标出
-        ang = Angle.from_three_points(a, b, c, radius=0.7, color=GOLD)   #三点定角（B 是顶点）
+        # B→A 方向角 180°、B→C 约 68°，默认逆时针会扫出 248° 的优角；
+        # 加 other_angle=True 取顺时针方向的内角（约 112°），弧才夹在 BA 与 BC 之间。
+        ang = Angle.from_three_points(a, b, c, radius=0.7, other_angle=True, color=GOLD)   #三点定角（B 是顶点）
         names = VGroup(
             Text("A", font_size=24, color=WHITE).next_to(dots[0], DOWN, buff=0.2),
             Text("B", font_size=24, color=GOLD).next_to(dots[1], DOWN, buff=0.2),

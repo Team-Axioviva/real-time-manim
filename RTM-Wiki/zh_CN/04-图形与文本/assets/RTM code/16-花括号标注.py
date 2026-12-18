@@ -34,22 +34,22 @@ class BraceDemo(Scene):
         title = Text("16-Brace", font_size=30, color=YELLOW).to_edge(UP)   #页面标题
         win.play(Write(title), run_time=1.0)   #写出标题
 
-        # —— direction：花括号在对象的哪一侧 ——
+        # —— direction：花括号在对象的哪一侧（行整体略下移、标签放大更好读）——
         group = VGroup()
         for i, (d, name) in enumerate([(DOWN, "DOWN"), (UP, "UP"), (LEFT, "LEFT"), (RIGHT, "RIGHT")]):   #参数 “direction”
-            sq = Square(side_length=1.2, color=BLUE).move_to([-4.8 + i * 3.2, 1.1, 0])
+            sq = Square(side_length=1.2, color=BLUE).move_to([-4.7 + i * 3.0, 0.8, 0])
             br = Brace(sq, direction=d, color=GREEN)   #参数 “mobject / direction”
-            lbl = br.get_text(name, buff=0.06)   #方法 “get_text”：kwargs 只会传给 put_at_tip（即 next_to 的 buff）
-            lbl.scale(0.55).set_color(GREY_B)   #Tex 的字号/颜色要事后设（get_text 不吃这些 kwargs）
+            lbl = br.get_text(name, buff=0.08)   #方法 “get_text”：kwargs 只会传给 put_at_tip（即 next_to 的 buff）
+            lbl.scale(0.65).set_color(GREY_B)   #Tex 的字号/颜色要事后设（get_text 不吃这些 kwargs）
             group.add(sq, br, lbl)
             win.play(Create(sq), GrowFromCenter(br), FadeIn(lbl), run_time=1.0)   #四种朝向依次出现
         win.play(FadeOut(group), run_time=0.8)
 
-        # —— buff / sharpness：与对象的间距、拐角尖锐度 ——
-        sq2 = Square(side_length=1.4, color=BLUE).move_to([-2.0, 0.6, 0])
+        # —— buff / sharpness：与对象的间距、拐角尖锐度（居中摆放，标签放大）——
+        sq2 = Square(side_length=1.4, color=BLUE).move_to([0, 0.4, 0])
         br2 = Brace(sq2, direction=DOWN, buff=0.9, sharpness=6, color=ORANGE)   #参数 “buff / sharpness”
         lbl2 = br2.get_text("buff=0.9  sharpness=6")   #方法 “get_text”
-        lbl2.scale(0.6).set_color(GREY_B)
+        lbl2.scale(0.75).set_color(GREY_B)
         win.play(Create(sq2), GrowFromCenter(br2), FadeIn(lbl2), run_time=1.2)
         win.play(FadeOut(sq2), FadeOut(br2), FadeOut(lbl2), run_time=0.7)
 
@@ -58,24 +58,23 @@ class BraceDemo(Scene):
         br3 = Brace(ln, direction=DOWN, stroke_width=2, fill_opacity=0.5,
                     background_stroke_width=10, background_stroke_color=RED)   #参数 “stroke_width / fill_opacity / background_*”
         lbl3 = br3.get_text("stroke 2 - fill 0.5 - bg 10 - RED")   #方法 “get_text”（Tex 是数学模式：字符串里别带下划线）
-        lbl3.scale(0.5).set_color(GREY_B)
+        lbl3.scale(0.65).set_color(GREY_B)
         win.play(Create(ln), GrowFromCenter(br3), FadeIn(lbl3), run_time=1.3)
         win.play(FadeOut(ln), FadeOut(lbl3), run_time=0.7)
 
         # —— 方法：get_tex / put_at_tip / get_tip / get_direction ——
         lbl4 = br3.get_tex(r"x^2+y^2=r^2")   #方法 “get_tex”：改用 MathTex 标签
-        lbl4.scale(0.7).set_color(TEAL)
+        lbl4.scale(0.8).set_color(TEAL)
         win.play(FadeIn(lbl4), run_time=0.9)
         tip = br3.get_tip()   #方法 “get_tip()”：拿到尖端坐标
         dot = Dot(tip, color=YELLOW, radius=0.07)
         dirn = br3.get_direction()   #方法 “get_direction()”：拿到朝向向量
         cap = Text("tip + direction = (%d, %d)" % (round(dirn[0]), round(dirn[1])),
-                   font_size=20, color=GREY_B).next_to(lbl4, DOWN, buff=0.25)
+                   font_size=24, color=GREY_B).next_to(lbl4, DOWN, buff=0.3)
         win.play(FadeIn(dot), FadeIn(cap), run_time=0.9)
-        win.play(FadeOut(lbl4), run_time=0.7)   #尖端标签和 get_tex 标签同一位置，先收掉旧的
-        tag = Text("put_at_tip", font_size=22, color=PURPLE)
+        tag = Text("put_at_tip", font_size=28, color=PURPLE)
         br3.put_at_tip(tag)   #方法 “put_at_tip(mob)”：把对象放到尖端
-        win.play(FadeIn(tag), run_time=0.9)
+        win.play(FadeOut(lbl4), FadeIn(tag), run_time=0.8)   #两个标签同位，交叉淡换不留空帧
         win.play(Wait(1.6))   #停留看结果
         win.close()   #关闭 RTM 窗口
 
@@ -88,25 +87,25 @@ class BraceTextDemo(Scene):
         title = Text("16-BraceText", font_size=30, color=YELLOW).to_edge(UP)   #页面标题
         win.play(Write(title), run_time=1.0)   #写出标题
 
-        # —— 默认：label_constructor=Text，花括号在下方 ——
-        sq = Square(side_length=1.6, color=BLUE).move_to([-3.4, 0.9, 0])
+        # —— 默认：label_constructor=Text，花括号在下方（上排略抬高，给下排留空）——
+        sq = Square(side_length=1.6, color=BLUE).move_to([-3.4, 1.05, 0])
         bt = BraceText(sq, "方形", font_size=28)   #参数 “obj / text”
         win.play(Create(sq), GrowFromCenter(bt), run_time=1.2)   #文字自动放在尖端外侧
 
         # —— label_constructor：把标签换成 MathTex ——
-        sq2 = Square(side_length=1.6, color=TEAL).move_to([1.0, 1.0, 0])
+        sq2 = Square(side_length=1.6, color=TEAL).move_to([1.0, 1.05, 0])
         bt2 = BraceText(sq2, r"a^2", label_constructor=MathTex, font_size=40)   #参数 “label_constructor”
         win.play(Create(sq2), GrowFromCenter(bt2), run_time=1.2)
 
         # —— brace_direction / buff / brace_config：朝向、间距、花括号样式 ——
-        sq3 = Square(side_length=1.6, color=GOLD).move_to([-3.6, -1.8, 0])
+        sq3 = Square(side_length=1.6, color=GOLD).move_to([-3.6, -2.25, 0])
         bt3 = BraceText(sq3, "buff & config", brace_direction=RIGHT, font_size=24,
                         buff=0.7, brace_config={"color": ORANGE})   #参数 “brace_direction / buff / brace_config”
         win.play(Create(sq3), GrowFromCenter(bt3), run_time=1.3)
 
-        # —— 花括号在上方、字号加大 ——
-        sq4 = Square(side_length=1.6, color=PURPLE).move_to([3.6, -2.2, 0])
-        bt4 = BraceText(sq4, "font_size=32", brace_direction=UP, font_size=32)   #参数 “font_size”
+        # —— 花括号在上方、字号加大（加大 buff 让标签离开紫色方块顶端）——
+        sq4 = Square(side_length=1.6, color=PURPLE).move_to([3.7, -2.35, 0])
+        bt4 = BraceText(sq4, "font_size=32", brace_direction=UP, font_size=32, buff=0.38)   #参数 “font_size / buff”
         win.play(Create(sq4), GrowFromCenter(bt4), run_time=1.3)
         win.play(Wait(1.6))   #停留看结果
         win.close()   #关闭 RTM 窗口
@@ -136,8 +135,8 @@ class BraceLabelDemo(Scene):
         bl.shift_brace(sq)   #方法 “shift_brace(obj)”：按对象重新贴一次
         win.play(GrowFromCenter(bl2), run_time=1.2)   #左侧再来一个做对比
 
-        # —— change_brace_label：换对象 + 换标签 ——
-        sq2 = Square(side_length=1.4, color=GREEN).move_to([-4.4, -2.0, 0])
+        # —— change_brace_label：换对象 + 换标签（绿色方块右移，LEFT 侧 moved 不被画幅裁切）——
+        sq2 = Square(side_length=1.4, color=GREEN).move_to([-2.2, -2.0, 0])
         bl2.change_brace_label(sq2, "moved")   #方法 “change_brace_label(obj, *text)”
         win.play(Create(sq2), run_time=1.0)
         win.play(Wait(1.6))   #停留看结果
@@ -170,8 +169,8 @@ class BraceBetweenDemo(Scene):
         lbl2.scale(0.7).set_color(TEAL)
         win.play(FadeIn(lbl2), run_time=1.0)
 
-        # —— 竖直两点 + LEFT 朝向 ——
-        c, d = LEFT * 1.0 + DOWN * 2.4, LEFT * 1.0 + UP * 0.4
+        # —— 竖直两点 + LEFT 朝向（移到右侧空白，避免 dy 与 distance 标签相撞）——
+        c, d = RIGHT * 3.4 + DOWN * 2.4, RIGHT * 3.4 + UP * 0.4
         bb3 = BraceBetweenPoints(c, d, direction=LEFT, color=PURPLE)
         lbl3 = bb3.get_text("dy")
         lbl3.scale(0.6).set_color(GREY_B)
