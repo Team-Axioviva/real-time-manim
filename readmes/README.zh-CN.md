@@ -268,6 +268,17 @@ Bug 与功能请求：[提交 issue](https://github.com/Team-Axioviva/real-time-
 
 ---
 
+## 团队
+
+核心人员：
+
+- **Nicky Niu** — 提出 RTM 项目构想，设计 RTM 交互逻辑，确定软件需求和开发方式，完成 RTM 在 macOS 上的适配与测试，完成网站结构与内容设计。
+- **Tagin T** — 完成 Real-Time-Manim 核心功能的完整开发，完成网站动效优化，编写项目 Document 和 Wiki，完成项目视频宣传。
+
+致谢名单：Daniel Zhang、Evan Luo、Simon Xia、Jerry Ji、Leon Liang、Fortune Fu、Brian Gao、Rachel Wu 老师、April Zhu 老师 —— 详见 [`CREDITS.md`](CREDITS.md) 与[核心人员页面](https://team-axioviva.github.io/websites/zh-CN/people.html)。
+
+---
+
 ## 许可证
 
 [MIT](../LICENSE)。ManimCE、Vulkan 和 Typst 归各自项目所有。

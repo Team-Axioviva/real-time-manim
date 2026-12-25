@@ -288,6 +288,17 @@ Email: **axioviva@gmail.com**.
 
 ---
 
+## Team
+
+Core members:
+
+- **Nicky Niu** — proposed the RTM project concept, designed the RTM interaction logic, defined the software requirements and development method, completed the RTM port on macOS and its testing, and designed the structure and content of the website.
+- **Tagin T** — completed the full development of Real-Time-Manim's core features, optimized the website motion, wrote the project documentation and wiki, and produced the project's promotional video.
+
+Thanks to Daniel Zhang, Evan Luo, Simon Xia, Jerry Ji, Leon Liang, Fortune Fu, Brian Gao, Rachel Wu and April Zhu for their guidance and support — the full acknowledgements list is in [`CREDITS.md`](CREDITS.md) and on the [People page](https://team-axioviva.github.io/websites/en_US/people.html).
+
+---
+
 ## License
 
 [MIT](LICENSE). ManimCE, Vulkan and Typst belong to their respective projects.

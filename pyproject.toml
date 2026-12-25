@@ -8,7 +8,7 @@ version = "2.0.14"
 description = "RTM turns a ManimCE scene into a directly addressable timeline — any frame can be rendered on demand, which is what makes live scrubbing and parallel recording possible."
 readme = "readmes/PYPI_README.md"
 license = { text = "MIT" }
-authors = [{ name = "Tagin T" }]
+authors = [{ name = "Tagin T" }, { name = "Nicky Niu" }]
 keywords = ["manim", "vulkan", "renderer", "animation", "gpu"]
 requires-python = ">=3.11"
 dependencies = [
