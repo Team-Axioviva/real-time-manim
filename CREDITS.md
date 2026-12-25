@@ -15,4 +15,4 @@ website's [People page](https://team-axioviva.github.io/websites/en_US/people.ht
 - **Evan Luo** — for his guidance on using Vulkan during project development.
 - **Simon Xia** — for design input on the direction of the Godot interaction logic.
 - **Jerry Ji** — for technical support and reference ideas in the early days.
-- **Leon Liang, Fortune Fu, Brian Gao, Rachel Wu, April Zhu** — for their affirming support of the Real-time-manim project.
+- **Leon Liang, Fortune Fu, Brian Gao, Mrs. Rachel Wu, Mrs. April Zhu** — for their affirming support of the Real-time-manim project.

@@ -329,7 +329,7 @@ Core members:
 - **Nicky Niu** — proposed the RTM project concept, designed the RTM interaction logic, defined the software requirements and development method, completed the RTM port on macOS and its testing, and designed the structure and content of the website.
 - **Tagin T** — completed the full development of Real-Time-Manim's core features, optimized the website motion, wrote the project documentation and wiki, and produced the project's promotional video.
 
-Thanks to Daniel Zhang, Evan Luo, Simon Xia, Jerry Ji, Leon Liang, Fortune Fu, Brian Gao, Rachel Wu and April Zhu for their guidance and support — the full acknowledgements list is in [`CREDITS.md`](https://github.com/Team-Axioviva/real-time-manim/blob/main/CREDITS.md).
+Thanks to Daniel Zhang, Evan Luo, Simon Xia, Jerry Ji, Leon Liang, Fortune Fu, Brian Gao, Mrs. Rachel Wu and Mrs. April Zhu for their guidance and support — the full acknowledgements list is in [`CREDITS.md`](https://github.com/Team-Axioviva/real-time-manim/blob/main/CREDITS.md).
 
 ---
 
