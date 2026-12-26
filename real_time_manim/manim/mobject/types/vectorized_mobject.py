@@ -20,6 +20,8 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import numpy as np
 from PIL.Image import Image
 
+from real_time_manim.utils.rotate import rotate_points_z
+
 from manim import config
 from manim.constants import *
 from manim.mobject.mobject import Mobject, _rotate_mobject_points
@@ -1269,6 +1271,37 @@ class VMobject(Mobject):
         about_point: Point3DLike | None = None,
         about_edge: Vector3DLike | None = None,
     ) -> Self:
+        # Dense updater scenes rotate hundreds of leaves per frame about the
+        # Z axis (`m.rotate(dt * rate)`): route that common case straight to
+        # the native in-place rotation (the same helper
+        # `_rotate_mobject_points` calls) and update the sheen direction with
+        # scalar arithmetic, skipping the 3x3 matrix build / matmul and the
+        # extra Python frames.  Anything else keeps the general path below.
+        if (axis is OUT and about_point is None and about_edge is None
+                and not self.submobjects
+                and isinstance(angle, (int, float, np.floating))):
+            points = self.points
+            if (len(points) and points.dtype == np.float64
+                    and points.flags.c_contiguous):
+                c = float(np.cos(angle))
+                s = float(np.sin(angle))
+                if rotate_points_z(points, c, -s, s, c):
+                    # The sheen direction only matters when sheen is active;
+                    # avoiding the per-leaf array allocation is important on a
+                    # dense updater frame (most leaves are flat-coloured).
+                    if self.sheen_factor != 0.0:
+                        direction = self.sheen_direction
+                        if np.shape(direction) == (3,):
+                            x = float(direction[0])
+                            y = float(direction[1])
+                            z = float(direction[2])
+                            self.sheen_direction = np.array(
+                                [c * x - s * y, s * x + c * y, z])
+                        else:
+                            self.sheen_direction = rotate_vector(
+                                direction, angle, axis)
+                    return self
+
         # The sheen direction follows the mobject, so the same matrix serves
         # both it and the points; building it twice per rotate was ~2 us on
         # every rotate in a dense scene.  A leaf skips `get_family()`.
