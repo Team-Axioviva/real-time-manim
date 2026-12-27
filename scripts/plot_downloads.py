@@ -148,9 +148,13 @@ def build_svg(rows: list[dict], package: str, mirrors: bool) -> str:
                        f'class="axis">{fmt_date(day)}</text>')
         last_x = x
 
+    # Keep this list in sync with published GitHub releases (release dates in
+    # UTC, as pypistats reports days).  2.0.13 shipped on the same day as
+    # 2.0.12, so it shares that marker.
     releases = [
         (dt.date(2026, 10, 23), "2.0.0"),
         (dt.date(2026, 11, 24), "2.0.12"),
+        (dt.date(2026, 12, 25), "2.0.14"),
     ]
     markers = []
     for day, label in releases:
