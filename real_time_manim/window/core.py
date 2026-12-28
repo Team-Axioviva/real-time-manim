@@ -1151,6 +1151,9 @@ class CoreMixin:
         # PaintMixin's memo reads this dict, so every sync starts with an
         # empty classification cache.  See ``_memo_per_sync``.
         self._batch_ok_cache = {}
+        #: Lazily resolved 2D-viewport check for the rounded-shape batches
+        #: (one get_viewport() per sync instead of once per leaf).
+        self._batch_flat_2d = None
         # Identity token for this sync: a leaf's cached kind is only valid while
         # the token it was stamped with is still the current one.  An object is
         # used rather than a counter because identity cannot be recycled.
@@ -1503,6 +1506,8 @@ class CoreMixin:
             precompute_face_shading(root, shade_gen)
         try:
             for idx, mob in enumerate(roots):
+                if direct and idx < batch_until:
+                    continue
                 if (skip_ids and id(mob) in skip_ids) or id(mob) in auto_ids:
                     continue
                 # This occurrence lost to a later one; do not paint it here.
@@ -1528,7 +1533,13 @@ class CoreMixin:
                 else:
                     skip_family = None
                 if direct:
-                    if idx < batch_until:
+                    circle_run = self._circle_run_from(
+                        roots, idx, last_owner, skip_ids, auto_ids,
+                        cam_images, fixed_ids)
+                    if circle_run is not None:
+                        run, j = circle_run
+                        self._send_circle_batch(run)
+                        batch_until = j
                         continue
                     leaf_kind = self._leaf_kind(mob)
                     send = (self._send_line_batch, self._send_circle_batch,

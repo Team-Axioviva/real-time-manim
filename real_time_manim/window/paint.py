@@ -189,11 +189,29 @@ class PaintMixin:
             cached = d.get('_rtm_leaf_kind')
             if cached is not None and cached[0] is serial:
                 return cached[1]
-        kind = -1
-        for i, name in enumerate(self._LEAF_CHECKS):
-            if getattr(self, name)(mob):
-                kind = i
-                break
+        # Exact-type dispatch for the common leaf classes: a dense scene
+        # paints hundreds of Circles/Squares, and probing the other five
+        # predicates (each a memoised function call) is pure overhead for an
+        # object whose exact type already names its batch kind.
+        t = type(mob)
+        if t is Circle:
+            kind = 1 if self._batch_circle_ok(mob) else -1
+        elif t is Line:
+            kind = 0 if self._batch_line_ok(mob) else -1
+        elif t is Square or t is Rectangle:
+            kind = 4 if self._batch_square_ok(mob) else -1
+        elif t is Dot:
+            kind = 3 if self._batch_dot_ok(mob) else -1
+        elif t is Arrow:
+            kind = 5 if self._batch_arrow_ok(mob) else -1
+        elif t is Text:
+            kind = -1
+        else:
+            kind = -1
+            for i, name in enumerate(self._LEAF_CHECKS):
+                if getattr(self, name)(mob):
+                    kind = i
+                    break
         if serial is not None:
             d['_rtm_leaf_kind'] = (serial, kind)
         return kind
@@ -753,31 +771,150 @@ class PaintMixin:
             return False
         if d.get('_grow_scale', 1.0) != 1.0 or d.get('_grow_point') is not None:
             return False
-        if get_anim_rotation(mob) != 0.0:
+        if d.get('_rtm_anim_rotation', 0.0) != 0.0:
             return False
-        if get_anim_opacity(mob) <= 0.0:
+        if d.get('_rtm_anim_opacity', 1.0) <= 0.0:
             return False
-        vp = get_viewport()
-        if vp is not None and vp.rotation is not None:
+        flat = self.__dict__.get('_batch_flat_2d')
+        if flat is None:
+            vp = get_viewport()
+            flat = vp is None or vp.rotation is None
+            self.__dict__['_batch_flat_2d'] = flat
+        if not flat:
             return False
         frgbas = d.get('fill_rgbas')
         try:
-            fill_opacity = (0.0 if frgbas is None or not len(frgbas)
-                            else alpha_max(frgbas))
+            nf = 0 if frgbas is None else len(frgbas)
+            if nf == 0:
+                fill_opacity = 0.0
+            elif nf == 1:
+                row = frgbas[0]
+                try:
+                    fill_opacity = float(row[3])
+                except (IndexError, TypeError):
+                    fill_opacity = 1.0
+            else:
+                fill_opacity = float(np.asarray(frgbas)[:, 3].max())
         except Exception:
             return False
+        srgbas = d.get('stroke_rgbas')
         try:
-            stroke_opacity = alpha_max(mob.stroke_rgbas)
+            if srgbas is None:
+                stroke_opacity = alpha_max(mob.stroke_rgbas)
+            else:
+                ns = len(srgbas)
+                if ns == 0:
+                    stroke_opacity = 0.0
+                elif ns == 1:
+                    row = srgbas[0]
+                    try:
+                        stroke_opacity = float(row[3])
+                    except (IndexError, TypeError):
+                        stroke_opacity = 1.0
+                else:
+                    stroke_opacity = float(np.asarray(srgbas)[:, 3].max())
         except Exception:
             stroke_opacity = 0.0
         if fill_opacity <= 0.001 and (stroke_opacity <= 0.0
                                       or _stroke_w_fast(mob) <= 0.0):
             return False
-        if fill_opacity > 0.001 and len(frgbas) > 1:
+        if fill_opacity > 0.001 and nf > 1:
             return False
         # Roundness is validated for the whole run in one vectorised pass;
         # doing it per circle was the dominant cost on moving scenes.
         return len(mob.points) == 32
+
+    def _circle_run_from(self, roots, idx, last_owner, skip_ids, auto_ids,
+                         cam_images, fixed_ids):
+        """Collect a consecutive run of batch-eligible plain Circles.
+
+        A dense 2D Circle scene has hundreds of identical leaves; validating
+        them one by one through the memoised predicate costs ~0.8 ms/frame.
+        This tighter run-level validation keeps the exact same conditions as
+        `_batch_circle_ok` but avoids the per-leaf wrapper/cache bookkeeping.
+        Returns ``(run, next_index)`` or ``None``.
+        """
+        first = roots[idx]
+        if (type(first) is not Circle or first.submobjects
+                or idx in cam_images or id(first) in fixed_ids):
+            return None
+        run = [first]
+        nroots = len(roots)
+        j = idx + 1
+        while j < nroots:
+            cand = roots[j]
+            if (type(cand) is not Circle or cand.submobjects
+                    or (skip_ids and id(cand) in skip_ids)
+                    or id(cand) in auto_ids
+                    or last_owner.get(id(cand), j) != j
+                    or j in cam_images or id(cand) in fixed_ids):
+                break
+            run.append(cand)
+            j += 1
+        if len(run) < 4:
+            return None
+        flat = self.__dict__.get('_batch_flat_2d')
+        if flat is None:
+            vp = get_viewport()
+            flat = vp is None or vp.rotation is None
+            self.__dict__['_batch_flat_2d'] = flat
+        if not flat:
+            return None
+        for mob in run:
+            d = mob.__dict__
+            if ('_transforming' in d or '_rotation_about_point' in d
+                    or '_vulkan_progress_upper' in d):
+                return None
+            if float(d.get('_vulkan_progress', 1.0)) < 1.0:
+                return None
+            if (d.get('_grow_scale', 1.0) != 1.0
+                    or d.get('_grow_point') is not None):
+                return None
+            if d.get('_rtm_anim_rotation', 0.0) != 0.0:
+                return None
+            if d.get('_rtm_anim_opacity', 1.0) <= 0.0:
+                return None
+            frgbas = d.get('fill_rgbas')
+            try:
+                nf = 0 if frgbas is None else len(frgbas)
+                if nf == 0:
+                    fill_opacity = 0.0
+                elif nf == 1:
+                    row = frgbas[0]
+                    try:
+                        fill_opacity = float(row[3])
+                    except (IndexError, TypeError):
+                        fill_opacity = 1.0
+                else:
+                    fill_opacity = float(np.asarray(frgbas)[:, 3].max())
+            except Exception:
+                return None
+            srgbas = d.get('stroke_rgbas')
+            try:
+                if srgbas is None:
+                    stroke_opacity = alpha_max(mob.stroke_rgbas)
+                else:
+                    ns = len(srgbas)
+                    if ns == 0:
+                        stroke_opacity = 0.0
+                    elif ns == 1:
+                        row = srgbas[0]
+                        try:
+                            stroke_opacity = float(row[3])
+                        except (IndexError, TypeError):
+                            stroke_opacity = 1.0
+                    else:
+                        stroke_opacity = float(np.asarray(srgbas)[:, 3].max())
+            except Exception:
+                stroke_opacity = 0.0
+            if fill_opacity <= 0.001 and (
+                    stroke_opacity <= 0.0 or _stroke_w_fast(mob) <= 0.0):
+                return None
+            if fill_opacity > 0.001 and nf > 1:
+                return None
+            if len(mob.points) != 32:
+                return None
+        return run, j
 
     def _send_circle_batch(self, mobs):
         """Vectorised send for a run of stroke-only, full-progress Circles."""
