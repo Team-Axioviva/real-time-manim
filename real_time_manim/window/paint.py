@@ -2016,10 +2016,56 @@ class PaintMixin:
                 int(fill[i, 0]), int(fill[i, 1]), int(fill[i, 2]),
                 0, 0, 0, 0.0, 4, vp_i,
                 1.0, float(anim[i] * fo[i]), 1)
+        # Stroke layers depend only on (stroke width, animated alpha); a run
+        # of 120 equal squares used to recompute them 120 times per frame.
+        layer_cache = {}
+        layers_all = [()] * n
+        for i in range(n):
             if so[i] > 0.0 and px[i] > 0.0:
+                key = (round(float(px[i]), 9),
+                       round(float(anim[i] * so[i]), 9))
+                layers = layer_cache.get(key)
+                if layers is None:
+                    layers = tuple(self._stroke_layers(
+                        float(px[i]), float(anim[i] * so[i])))
+                    layer_cache[key] = layers
+                layers_all[i] = layers
+        # One native AddLineStrips call for every outline layer (same legacy
+        # int-width strips, same order), falling back to AddLineStrip on older
+        # libraries.
+        batch_strips = getattr(self, '_add_line_strips', None)
+        if (batch_strips is not None
+                and dll is getattr(self, '_native_dll', None)):
+            strip_idx = []
+            widths = []
+            rgbs = []
+            layer_alphas = []
+            for i in range(n):
+                layers = layers_all[i]
+                if not layers:
+                    continue
+                ri, gi, bi = (int(stroke[i, 0]), int(stroke[i, 1]),
+                              int(stroke[i, 2]))
+                for _wd, _al in layers:
+                    strip_idx.append(i)
+                    widths.append(int(_wd))
+                    rgbs.extend((ri, gi, bi))
+                    layer_alphas.append(float(_al))
+            if strip_idx:
+                _iptr = ctypes.POINTER(ctypes.c_int)
+                _fptr = ctypes.POINTER(ctypes.c_float)
+                batch_strips(
+                    len(strip_idx), coords, 5,
+                    np.asarray(strip_idx, dtype=np.int32).ctypes.data_as(_iptr),
+                    np.asarray(widths, dtype=np.int32).ctypes.data_as(_iptr),
+                    np.asarray(rgbs, dtype=np.int32).ctypes.data_as(_iptr),
+                    np.asarray(layer_alphas, dtype=np.float32).ctypes.data_as(_fptr))
+        else:
+            for i in range(n):
+                if not layers_all[i]:
+                    continue
                 lp = ctypes.cast(ctypes.byref(coords, i * lstride), ptr_t)
-                for _wd, _al in self._stroke_layers(
-                        float(px[i]), float(anim[i] * so[i])):
+                for _wd, _al in layers_all[i]:
                     dll.AddLineStrip(
                         lp, None, 5, _wd,
                         int(stroke[i, 0]), int(stroke[i, 1]),

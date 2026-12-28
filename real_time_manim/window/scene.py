@@ -50,9 +50,15 @@ def _run_mobject_updaters(mob, dt):
     Suspension prunes the whole subtree, exactly like ``Mobject.update``, which
     returns before recursing when ``updating_suspended`` is set.
     """
-    if getattr(mob, 'updating_suspended', False):
-        return
-    updaters = getattr(mob, 'updaters', None)
+    d = getattr(mob, '__dict__', None)
+    if d is not None:
+        if d.get('updating_suspended', False):
+            return
+        updaters = d.get('updaters')
+    else:                                    # foreign stand-in without __dict__
+        if getattr(mob, 'updating_suspended', False):
+            return
+        updaters = getattr(mob, 'updaters', None)
     if updaters:
         # Arm the render channels of any manim animation these updaters drive
         # BEFORE the first call, so the very frame that starts it already
@@ -61,13 +67,15 @@ def _run_mobject_updaters(mob, dt):
         # animation over the updater function, and nothing else in the pipeline
         # ever sees such an animation (see `render.hooks.
         # install_hooks_from_updaters` for the measured cost of missing it).
-        # Cheap to re-run: an already-hooked animation short-circuits, and the
-        # whole scan is skipped for the plain lambdas that have no closure.
-        from real_time_manim.render.hooks import install_hooks_from_updaters
-        try:
-            install_hooks_from_updaters(mob)
-        except Exception:                    # a hook must never break a frame
-            pass
+        # Only updaters with a closure can hide such an animation; the plain
+        # `lambda m, dt: ...` (the common dense-scene case) skips both the
+        # import and the scan without changing behaviour.
+        if any(getattr(fn, '__closure__', None) for fn in updaters):
+            from real_time_manim.render.hooks import install_hooks_from_updaters
+            try:
+                install_hooks_from_updaters(mob)
+            except Exception:                # a hook must never break a frame
+                pass
         for updater in updaters:
             nparams, _has_dt = updater_flags(updater)
             if nparams == 0:
@@ -80,10 +88,17 @@ def _run_mobject_updaters(mob, dt):
     # set_value does), which would otherwise mutate the list under the walk.
     # Leaves with neither updaters nor children (most Text glyphs) skip the
     # recursive call entirely.
-    subs = getattr(mob, 'submobjects', None)
+    if d is not None:
+        subs = d.get('submobjects')
+    else:
+        subs = getattr(mob, 'submobjects', None)
     if subs:
         for sub in tuple(subs):
-            if getattr(sub, 'updaters', None) or getattr(sub, 'submobjects', None):
+            sd = getattr(sub, '__dict__', None)
+            if sd is not None:
+                if sd.get('updaters') or sd.get('submobjects'):
+                    _run_mobject_updaters(sub, dt)
+            elif getattr(sub, 'updaters', None) or getattr(sub, 'submobjects', None):
                 _run_mobject_updaters(sub, dt)
 
 
@@ -99,20 +114,32 @@ def _drive_mobject_updaters(scene, dt, patch_group=None, unpatch_group=None):
     (``_anim_alpha``, ``_prev_vg_rotation``); the play loop passes them, the
     timeline path does not need them.
     """
+    mobjects = getattr(scene, 'mobjects', None) or ()
     if patch_group is not None:
-        for mob in scene.mobjects:
-            if isinstance(mob, (VGroup, Group)) and getattr(mob, 'updaters', None):
+        for mob in mobjects:
+            if (isinstance(mob, (VGroup, Group))
+                    and mob.__dict__.get('updaters')):
                 patch_group(mob)
 
     # CE order: Scene.update_mobjects walks self.mobjects FORWARD (dot before
     # its always_redraw dependents).  reversed() made dependents read the
     # PREVIOUS frame's movers -- e.g. SineCurveUnitCircle's horizontal line
     # rendered 1 frame stale and detached from the dot.  Forward = CE parity.
-    for mob in scene.mobjects:
-        _run_mobject_updaters(mob, dt)
+    #
+    # Only mobjects that can actually contain an updater need the recursive
+    # walk: a leaf with no updaters (1200 static Squares, a caption, ...) can
+    # never run anything.  Testing the two instance-dict slots inline avoids
+    # a Python call per leaf every frame (0.8 ms/frame on a 1200-square frame).
+    for mob in mobjects:
+        d = getattr(mob, '__dict__', None)
+        if d is not None:
+            if d.get('updaters') or d.get('submobjects'):
+                _run_mobject_updaters(mob, dt)
+        elif getattr(mob, 'updaters', None) or getattr(mob, 'submobjects', None):
+            _run_mobject_updaters(mob, dt)
 
     if unpatch_group is not None:
-        for mob in scene.mobjects:
+        for mob in mobjects:
             if isinstance(mob, (VGroup, Group)):
                 unpatch_group(mob)
 
