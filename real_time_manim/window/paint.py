@@ -134,6 +134,49 @@ def _stroke_w_fast(mob):
     return get_stroke_w(mob)
 
 
+def _square_batch_styles(mobs, a, px_scale):
+    """Gather per-square fill/stroke/animation arrays in one pass.
+
+    Equivalent to the per-mobject ``_fill_color`` / ``_stroke_color`` /
+    ``alpha_max`` / ``get_anim_opacity`` / ``_stroke_width`` calls for the
+    standard one-row RGBA arrays.  Returns ``None`` for anything unusual so
+    the caller keeps the general path.
+    """
+    try:
+        frows = []
+        srows = []
+        sws = []
+        anims = []
+        for m in mobs:
+            d = m.__dict__
+            frgbas = d['fill_rgbas']
+            srgbas = d['stroke_rgbas']
+            if len(frgbas) != 1 or len(srgbas) != 1:
+                return None
+            sw = d.get('stroke_width')
+            if not isinstance(sw, (int, float)):
+                return None
+            frows.append(frgbas[0])
+            srows.append(srgbas[0])
+            sws.append(float(sw))
+            anims.append(d.get('_rtm_anim_opacity', 1.0))
+        n = len(mobs)
+        fr = np.array(frows, dtype=float)
+        sr = np.array(srows, dtype=float)
+        if fr.shape != (n, 4) or sr.shape != (n, 4):
+            return None
+        fill = (fr[:, :3] * 255).astype(np.int64)
+        stroke = (sr[:, :3] * 255).astype(np.int64)
+        fo = fr[:, 3]
+        so = sr[:, 3]
+        anim = np.array(anims, dtype=float) * a
+        px = np.array(sws, dtype=float) * 0.01 * px_scale
+        px = np.where(px < 1e-9, 0.0, px)
+        return fill, stroke, fo, so, anim, px
+    except Exception:
+        return None
+
+
 def _memo_per_sync(check):
     """Cache one leaf-kind predicate for the duration of a single ``sync``.
 
@@ -172,6 +215,25 @@ class PaintMixin:
     # lookups, ~4 ms of a dense frame).
     _LEAF_CHECKS = ("_batch_line_ok", "_batch_circle_ok", "_batch_quad_ok",
                     "_batch_dot_ok", "_batch_square_ok", "_batch_arrow_ok")
+
+    def _flat_viewport_ok(self):
+        """True while the viewport is absent or a plain 2D view.
+
+        Cached once per ``sync`` inside the same ``_batch_ok_cache`` that
+        ``_memo_per_sync`` fills; a new sync starts with an empty dict, so a
+        camera rotation between frames is always observed.
+        """
+        cache = self.__dict__.get('_batch_ok_cache')
+        if cache is not None:
+            flat = cache.get('_flat_viewport')
+            if flat is not None:
+                return flat
+            vp = get_viewport()
+            flat = vp is None or vp.rotation is None
+            cache['_flat_viewport'] = flat
+            return flat
+        vp = get_viewport()
+        return vp is None or vp.rotation is None
 
     def _leaf_kind(self, mob):
         """0 line / 1 circle / 2 quad / 3 dot / 4 square / 5 arrow, -1 none.
@@ -1953,12 +2015,11 @@ class PaintMixin:
             return False
         if d.get('_grow_scale', 1.0) != 1.0 or d.get('_grow_point') is not None:
             return False
-        if get_anim_rotation(mob) != 0.0:
+        if d.get('_rtm_anim_rotation', 0.0) != 0.0:
             return False
-        if get_anim_opacity(mob) <= 0.0:
+        if d.get('_rtm_anim_opacity', 1.0) <= 0.0:
             return False
-        vp = get_viewport()
-        if vp is not None and vp.rotation is not None:
+        if not self._flat_viewport_ok():
             return False
         if getattr(mob, 'background_stroke_width', 0):
             return False
@@ -1975,8 +2036,14 @@ class PaintMixin:
         """Vectorised AddPolygon + strip send for 2D Squares/Rectangles."""
         w, h = self.win_w, self.win_h
         n = len(mobs)
-        pts = np.stack([np.asarray(m.get_vertices(), dtype=float)
-                        for m in mobs])
+        # Standard Squares/Rectangles store 4 control points per cubic edge,
+        # so their vertices are the every-4th-point anchors; skip the
+        # per-mobject get_vertices()/asarray() round trip for that common case.
+        if all(m.__dict__.get('n_points_per_cubic_curve', 4) == 4
+               for m in mobs):
+            pts = np.array([m.points[::4] for m in mobs], dtype=float)
+        else:
+            pts = np.array([m.get_vertices() for m in mobs], dtype=float)
         flat3 = pts.reshape(-1, 3)
         affine = affine_frame_map(w, h)
         if affine is not None:
@@ -1997,15 +2064,21 @@ class PaintMixin:
         loop = np.concatenate([xy, xy[:, :1]], axis=1)
         coords = (ctypes.c_float * loop.size).from_buffer_copy(
             np.ascontiguousarray(loop.reshape(-1)))
-        fill = np.array([self._fill_color(m) for m in mobs], dtype=np.int64)
-        stroke = np.array([self._stroke_color(m) for m in mobs],
-                          dtype=np.int64)
-        fo = np.array([alpha_max(m.fill_rgbas)
-                       if len(m.fill_rgbas) else 0.0 for m in mobs])
-        so = np.array([alpha_max(m.stroke_rgbas)
-                       if len(m.stroke_rgbas) else 0.0 for m in mobs])
-        anim = np.array([get_anim_opacity(m) for m in mobs]) * a
-        px = np.array([self._stroke_width(m) for m in mobs])
+        px_scale = getattr(self, 'win_h', 800) / self._unit_frame_height()
+        styles = _square_batch_styles(mobs, a, px_scale)
+        if styles is not None:
+            fill, stroke, fo, so, anim, px = styles
+        else:
+            fill = np.array([self._fill_color(m) for m in mobs],
+                            dtype=np.int64)
+            stroke = np.array([self._stroke_color(m) for m in mobs],
+                              dtype=np.int64)
+            fo = np.array([alpha_max(m.fill_rgbas)
+                           if len(m.fill_rgbas) else 0.0 for m in mobs])
+            so = np.array([alpha_max(m.stroke_rgbas)
+                           if len(m.stroke_rgbas) else 0.0 for m in mobs])
+            anim = np.array([get_anim_opacity(m) for m in mobs]) * a
+            px = np.array([self._stroke_width(m) for m in mobs])
         ptr_t = ctypes.POINTER(ctypes.c_float)
         lstride = 5 * 2 * 4
         dll = self.dll
