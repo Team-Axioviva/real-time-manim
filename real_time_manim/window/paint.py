@@ -134,6 +134,49 @@ def _stroke_w_fast(mob):
     return get_stroke_w(mob)
 
 
+def _circle_batch_styles(mobs, px_scale):
+    """Gather per-circle style arrays in one pass.
+
+    Equivalent to calling ``_stroke_w_fast``, ``alpha_max``,
+    ``get_anim_opacity`` and ``_fill_rgb_i`` for every circle, but reads the
+    instance arrays directly and converts a whole column at once.  Returns
+    ``None`` for any unusual shape so the caller keeps the general path.
+    """
+    try:
+        srows = []
+        frows = []
+        sws = []
+        anims = []
+        for m in mobs:
+            d = m.__dict__
+            srgbas = d['stroke_rgbas']
+            frgbas = d['fill_rgbas']
+            if len(srgbas) != 1 or len(frgbas) != 1:
+                return None
+            sw = d.get('stroke_width')
+            if not isinstance(sw, (int, float)):
+                return None
+            srows.append(srgbas[0])
+            frows.append(frgbas[0])
+            sws.append(float(sw))
+            anims.append(d.get('_rtm_anim_opacity', 1.0))
+        n = len(mobs)
+        sr = np.array(srows, dtype=float)
+        fr = np.array(frows, dtype=float)
+        if sr.shape != (n, 4) or fr.shape != (n, 4):
+            return None
+        px = np.array(sws, dtype=float) * px_scale
+        anim = np.array(anims, dtype=float)
+        alphas = anim * sr[:, 3]
+        r = (sr[:, 0] * 255).astype(np.int64)
+        g = (sr[:, 1] * 255).astype(np.int64)
+        b = (sr[:, 2] * 255).astype(np.int64)
+        fill_rgb = (fr[:, :3] * 255).astype(np.int64)
+        return px, r, g, b, alphas, fill_rgb, anim * fr[:, 3]
+    except Exception:
+        return None
+
+
 def _memo_per_sync(check):
     """Cache one leaf-kind predicate for the duration of a single ``sync``.
 
@@ -784,7 +827,9 @@ class PaintMixin:
         from real_time_manim.render.shapes.primitives import _unit_circle
 
         w, h = self.win_w, self.win_h
-        pts_all = np.stack([m.points for m in mobs])
+        # All members of a batch have the same 32-point shape, so np.array
+        # avoids np.stack's per-array concatenate bookkeeping.
+        pts_all = np.array([m.points for m in mobs])
         pts_all = np.ascontiguousarray(pts_all, dtype=np.float64)
         n = len(mobs)
         classify = getattr(self, "_classify_circles", None)
@@ -850,19 +895,24 @@ class PaintMixin:
         scale_y = h / self._visible_frame_height()
         sr = radii * scale_y
         px_scale = 0.01 * (h / self._unit_frame_height())
-        px = np.array([_stroke_w_fast(m) * px_scale for m in mobs])
-        srgbas = np.stack([np.asarray(m.stroke_rgbas[0], dtype=float)
+        styles = _circle_batch_styles(mobs, px_scale)
+        if styles is not None:
+            px, r, g, b, alphas, fill_rgb, fill_alpha = styles
+        else:
+            px = np.array([_stroke_w_fast(m) * px_scale for m in mobs])
+            srgbas = np.stack([np.asarray(m.stroke_rgbas[0], dtype=float)
+                               for m in mobs])
+            so = np.array([alpha_max(m.stroke_rgbas)
                            for m in mobs])
-        so = np.array([alpha_max(m.stroke_rgbas)
-                       for m in mobs])
-        anim = np.array([get_anim_opacity(m) for m in mobs])
-        alphas = anim * so
-        r = (srgbas[:, 0] * 255).astype(np.int64)
-        g = (srgbas[:, 1] * 255).astype(np.int64)
-        b = (srgbas[:, 2] * 255).astype(np.int64)
-        fill_rgb = np.array([_fill_rgb_i(m) for m in mobs], dtype=np.int64)
-        fo = np.array([alpha_max(m.fill_rgbas)
-                       if len(m.fill_rgbas) else 0.0 for m in mobs])
+            anim = np.array([get_anim_opacity(m) for m in mobs])
+            alphas = anim * so
+            r = (srgbas[:, 0] * 255).astype(np.int64)
+            g = (srgbas[:, 1] * 255).astype(np.int64)
+            b = (srgbas[:, 2] * 255).astype(np.int64)
+            fill_rgb = np.array([_fill_rgb_i(m) for m in mobs], dtype=np.int64)
+            fo = np.array([alpha_max(m.fill_rgbas)
+                           if len(m.fill_rgbas) else 0.0 for m in mobs])
+            fill_alpha = anim * fo
         run = getattr(self, "_add_circle_run", None)
         if run is not None:
             # One native call for the whole run: the fill discs, the ring
@@ -884,7 +934,7 @@ class PaintMixin:
                 _asf(_stroke, dtype=np.int32).ctypes.data_as(_iptr),
                 _asf(alphas, dtype=np.float64).ctypes.data_as(_dptr),
                 _asf(fill_rgb, dtype=np.int32).ctypes.data_as(_iptr),
-                _asf(anim * fo, dtype=np.float64).ctypes.data_as(_dptr))
+                _asf(fill_alpha, dtype=np.float64).ctypes.data_as(_dptr))
             return
         dll = self.dll
         from real_time_manim.render.shapes.primitives import curve_segments
@@ -897,7 +947,7 @@ class PaintMixin:
             _xy[:, 1] = sy
             _rad = np.ascontiguousarray(sr, dtype=np.float32)
             _rgbs = np.ascontiguousarray(fill_rgb, dtype=np.int32)
-            _fa = np.ascontiguousarray(anim * fo, dtype=np.float32)
+            _fa = np.ascontiguousarray(fill_alpha, dtype=np.float32)
             batch_circles(n, _xy.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
                           _rad.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
                           _rgbs.ctypes.data_as(ctypes.POINTER(ctypes.c_int)),
@@ -907,7 +957,7 @@ class PaintMixin:
                 fr, fg, fb = int(fill_rgb[i, 0]), int(fill_rgb[i, 1]), int(fill_rgb[i, 2])
                 dll.AddCircle(float(sx[i]), float(sy[i]), float(sr[i]),
                               fr, fg, fb, 0, 0, 0, 0.0, 1.0,
-                              float(anim[i] * fo[i]))
+                              float(fill_alpha[i]))
         # Group outlines by segment count so each group needs one numpy pass
         # and one ctypes copy; the per-circle call only gets a pointer offset.
         # `curve_segments` is inlined for the whole run: it is sqrt+ceil per
