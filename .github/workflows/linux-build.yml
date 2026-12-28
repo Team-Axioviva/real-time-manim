@@ -92,3 +92,36 @@ jobs:
       - name: No display means a clear error, not a blank frame
         # The script exits 0 only when the message names the missing display.
         run: env -u DISPLAY python scripts/linux_no_display_check.py
+
+  manylinux:
+    # Build the PyPI-uploadable wheel: vulkan_core.so compiled inside the
+    # official manylinux_2_28 image, retagged manylinux2014/manylinux_2_17.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Build manylinux wheel
+        run: bash native/build_manylinux.sh
+
+      - name: Verify wheel tags and contents
+        run: |
+          ls -lh dist/manylinux
+          python3 - <<'PY'
+          import glob, zipfile
+          wheel = glob.glob("dist/manylinux/*.whl")[0]
+          z = zipfile.ZipFile(wheel)
+          assert z.testzip() is None
+          names = z.namelist()
+          assert not any(".libs/" in n for n in names), names
+          meta = z.read([n for n in names if n.endswith(".dist-info/WHEEL")][0]).decode()
+          assert "Tag: py3-none-manylinux_2_17_x86_64" in meta, meta
+          assert "Tag: py3-none-manylinux2014_x86_64" in meta, meta
+          print("wheel ok:", wheel)
+          PY
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: real_time_manim-manylinux-x86_64
+          path: dist/manylinux/*.whl
+          if-no-files-found: error
